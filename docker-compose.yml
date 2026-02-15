@@ -1,0 +1,46 @@
+services:
+  db:
+    image: postgres:17
+    restart: always
+    env_file:
+      - .env.database
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
+      POSTGRES_DB: ${POSTGRES_DB:-hazlosano}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    image: hazlosano/bot:${IMAGE_TAG:-dev}
+    container_name: hazlosano_bot_dev
+    build:
+      context: .
+      dockerfile: Dockerfile
+    volumes:
+      - .:/app
+      # Avoid syncing the virtual environment
+      - /app/venv
+    ports:
+      # For interpolation, the env_file does not influence the interpolation, but the .env does
+      - "${PORT:-8000}:8080"
+    env_file:
+      - .env.database
+      - .env.backend
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-password}@db:5432/${POSTGRES_DB:-hazlosano}
+      - DATABASE_SSL_REQUIRED=False
+    command: uvicorn main:app --host 0.0.0.0 --port 8080 --reload
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  postgres_data:

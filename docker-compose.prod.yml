@@ -1,0 +1,16 @@
+services:
+  backend:
+    image: hazlosano/bot:${IMAGE_TAG:-latest}
+    container_name: hazlosano_bot_prod
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      # For interpolation, the env_file does not influence the interpolation, but the .env does
+      - "${PORT:-8000}:8080"
+    env_file:
+      - .env
+    # Standard start command without reload
+    command: sh -c "uvicorn main:app --host 0.0.0.0 --port 8080"
+    environment:
+      - DATABASE_URL=${DATABASE_URL}
