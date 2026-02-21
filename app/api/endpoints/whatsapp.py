@@ -1,15 +1,11 @@
 import logging
-
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, BackgroundTasks
-
 from app.core.config import Settings, get_settings
 from app.use_cases.messages import MessageUseCases
-from app.api import dependencies
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
-
 
 async def process_webhook_background(data: dict):
     """Process the webhook payload in a background task with a fresh DB session."""

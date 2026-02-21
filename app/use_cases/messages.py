@@ -1,11 +1,9 @@
 import logging
-import json
 from typing import Optional
 
 from app.domain import interfaces, entities
 
 logger = logging.getLogger(__name__)
-
 
 class MessageUseCases:
     def __init__(
