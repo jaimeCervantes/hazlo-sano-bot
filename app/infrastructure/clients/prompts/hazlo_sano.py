@@ -20,7 +20,7 @@ class HazloSanoPromptProvider(PromptProvider):
             user_str = f"""
             User:
             - Name: {context['user']['name']}
-            - Phone: {context['user']['phone']}
+            - ID: {context['user']['external_id']}
             """
 
         return f"""

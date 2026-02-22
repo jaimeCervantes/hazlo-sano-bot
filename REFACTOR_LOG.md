@@ -37,10 +37,19 @@ The original structure was becoming difficult to scale as more models and entiti
 - [x] **Logging**: Implemented an `AiTrainingLog` feature to store data for future model fine-tuning.
 - [x] **Cleanup**: Removed all legacy monolithic files (`models.py`, `repositories.py`, `entities.py`, etc.).
 
-### Phase 6: Prompt Strategy Extraction
+### Phase 6: Channel-Agnostic Refactoring
 
-- [x] **Decoupling**: Extracted hardcoded prompt logic from `GeminiIntentResolver` into a dedicated `PromptProvider` interface.
-- [x] **Multi-Platform Support**: Implemented `HazloSanoPromptProvider` to allow for distinct prompts across WhatsApp, Messenger, and Instagram DMs without changing the core resolver.
+- [x] **Generalization**: Renamed `WhatsAppService` to a generic `MessagingService` port.
+- [x] **Model Decoupling**: Introduced `IncomingMessage` domain model to isolate the business logic from platform-specific payload formats.
+- [x] **Database Neutrality**: Renamed `phone_number` to `external_id` and `whatsapp_id` to `external_message_id` in the database schema to support non-phone based platforms (Instagram, Messenger).
+- [x] **Payload Isolation**: Extracted WhatsApp-specific JSON parsing into a dedicated `WhatsAppPayloadParser` in the infrastructure layer.
+
+### Phase 7: Robust Testing and Contract Validation
+
+- [x] **Contract Testing**: Added `test_prompt_provider.py` to validate the contract (context dictionary) between use cases and AI prompt strategies.
+- [x] **Parser Testing**: Implemented unit tests for `WhatsAppPayloadParser` to ensure reliable webhook processing.
+- [x] **Client Testing**: Added comprehensive tests for `WhatsAppClient`'s country-specific phone formatting logic.
+- [x] **Order Logic Verification**: Created `test_order_use_cases.py` to cover all edge cases of the ordering system (fuzzy matching, quantity updates, etc.).
 
 ## Comparison: Old vs New Structure
 

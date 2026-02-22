@@ -8,7 +8,7 @@ from app.domain.models.ai_log import AiTrainingLog
 
 class UserRepository(ABC):
     @abstractmethod
-    async def get_by_phone(self, phone_number: str) -> Optional[User]:
+    async def get_by_external_id(self, external_id: str) -> Optional[User]:
         pass
         
     @abstractmethod
@@ -25,7 +25,7 @@ class MessageRepository(ABC):
         pass
 
     @abstractmethod
-    async def get_by_whatsapp_id(self, whatsapp_id: str) -> Optional[Message]:
+    async def get_by_external_message_id(self, external_message_id: str) -> Optional[Message]:
         pass
     
     @abstractmethod

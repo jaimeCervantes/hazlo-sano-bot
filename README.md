@@ -15,12 +15,12 @@
               │ Webhook POST
               ▼
 ┌──────────────────────────────────────────┐
-│ /api/v1/whatsapp/webhook                 │
-│ (FastApi API Route)                      │
+│ Channel Webhook (WhatsApp/Instagram/...) │
+│ (FastApi API Routes)                     │
 │                                          │
-│ - Valida firma WhatsApp                  │
-│ - Extrae phone, text, messageId          │
-│ - Guarda rawMessage (via backgrounds)    │
+│ - Handles platform-specific verification │
+│ - Parsers payload via PayloadParser      │
+│ - Extracts generic IncomingMessage       │
 └─────────────┬────────────────────────────┘
               │
               ▼
@@ -64,9 +64,9 @@
 ┌──────────────────────────────────────────┐
 │ USE CASES (MessageUseCases)              │
 │                                          │
-│ Coordina:                                │
-│ - WhatsAppService.send                   │
-│ - repositories.update                    │
+│ Channel-Agnostic Logic:                  │
+│ - messaging_service.send_message         │
+│ - repositories.get_by_external_id        │
 │ - AI Intent Resolution                   │
 └──────────────────────────────────────────┘
               │
@@ -176,9 +176,17 @@ To support multiple platforms (WhatsApp, Messenger, Instagram) and different cli
 
 This architecture is designed for growth:
 
-- **New Channels**: To add Messenger or Instagram, implement a generic `MessagingService` port. The `MessageUseCases` remain platform-agnostic, while specific infrastructure clients handle the delivery.
+- **New Channels**: To add Instagram DM or Messenger, implement an `IncomingMessage` parser in `app/infrastructure/clients/parsers/` and a new `MessagingService` client. The `MessageUseCases` remain platform-agnostic.
 - **New AI Models**: To swap Gemini for another LLM, implement the `IntentResolver` port.
 - **New Business Rules**: Add them to `app/use_cases/` without affecting infra or API layers.
+
+## Multi-Platform Persistence
+
+The database schema is designed to be platform-neutral:
+
+- **`User.external_id`**: Stores the unique identifier for the user (e.g., phone number for WhatsApp, user ID for Instagram).
+- **`Message.external_message_id`**: Stores the platform-specific message ID for deduplication.
+- **`Message.channel`**: Tracks which platform the message originated from (WhatsApp, Instagram, etc.).
 
 ## AI Interaction Logging
 
@@ -215,32 +223,21 @@ Interactions with the AI are logged in the `ai_training_logs` table. This data i
   "object": "whatsapp_business_account",
   "entry": [
     {
-      "id": "102290129340398",
+      "id": "123456789",
       "changes": [
         {
           "value": {
             "messaging_product": "whatsapp",
-            "metadata": {
-              "display_phone_number": "15550783881",
-              "phone_number_id": "106540352242922"
-            },
             "contacts": [
-              {
-                "profile": {
-                  "name": "Sheena Nelson"
-                },
-                "wa_id": "16505551234"
-              }
+              { "profile": { "name": "Test User" }, "wa_id": "16505551234" }
             ],
             "messages": [
               {
                 "from": "16505551234",
-                "id": "wamid.HBgLMTY1MDM4Nzk0MzkVAgASGBQzQTRBNjU5OUFFRTAzODEwMTQ0RgA=",
+                "id": "wamid.abc123",
                 "timestamp": "1749416383",
-                "type": "text"
-                "text": {
-                  "body": "Does it come in another color?"
-                }
+                "type": "text",
+                "text": { "body": "Hola!" }
               }
             ]
           },
@@ -250,7 +247,6 @@ Interactions with the AI are logged in the `ai_training_logs` table. This data i
     }
   ]
 }
-
 ```
 
 # Migrations with alembic
@@ -324,6 +320,27 @@ docker compose --env-file .env.database --env-file .env.backend up -d
 # Run migrations, you can open a new terminal and run:
 docker-compose exec backend alembic upgrade head
 ```
+
+## Testing
+
+The project includes a robust test suite covering all layers of the architecture.
+
+```bash
+# Run all tests
+venv\Scripts\python -m pytest
+
+# Run with verbose output
+venv\Scripts\python -m pytest -v
+
+# Run BDD scenarios only
+venv\Scripts\python -m pytest tests/step_defs/
+```
+
+### Coverage Areas
+
+- **Unit Tests**: Business logic in `use_cases`, platform parsers, and prompt construction.
+- **BDD Scenarios**: High-level behavioral verification of message handling.
+- **Contract Tests**: Ensuring the context shared between use cases and prompt providers is consistent.
 
 The API will be available at `http://localhost:8000` (mapped from container 8080).
 The Database is exposed at `localhost:5432`.

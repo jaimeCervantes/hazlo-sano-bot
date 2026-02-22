@@ -14,17 +14,17 @@ class InMemoryUserRepository(ports.UserRepository):
         self.users: Dict[str, user_models.User] = {}
         self.current_id = 1
 
-    async def get_by_phone(self, phone_number: str) -> Optional[user_models.User]:
-        return self.users.get(phone_number)
+    async def get_by_external_id(self, external_id: str) -> Optional[user_models.User]:
+        return self.users.get(external_id)
 
     async def create(self, user: user_models.UserBase) -> user_models.User:
         new_user = user_models.User(
             id=self.current_id,
-            phone_number=user.phone_number,
+            external_id=user.external_id,
             name=user.name,
             created_at=datetime.now(ZoneInfo("America/Mexico_City")),
         )
-        self.users[user.phone_number] = new_user
+        self.users[user.external_id] = new_user
         self.current_id += 1
         return new_user
 
@@ -41,8 +41,9 @@ class InMemoryMessageRepository(ports.MessageRepository):
             type=message.type,
             content=message.content,
             direction=message.direction,
+            channel=message.channel,
             metadata=message.metadata,
-            whatsapp_id=message.whatsapp_id,
+            external_message_id=message.external_message_id,
             timestamp=datetime.now(ZoneInfo("America/Mexico_City")),
         )
         self.messages.append(new_message)
@@ -55,18 +56,18 @@ class InMemoryMessageRepository(ports.MessageRepository):
                 return msg
         return None
 
-    async def get_by_whatsapp_id(self, whatsapp_id: str) -> Optional[message_models.Message]:
+    async def get_by_external_message_id(self, external_message_id: str) -> Optional[message_models.Message]:
         for msg in self.messages:
-            if msg.whatsapp_id == whatsapp_id:
+            if msg.external_message_id == external_message_id:
                 return msg
         return None
-        
+
     async def get_last_messages(self, user_id: int, limit: int = 5) -> List[message_models.Message]:
         msgs = [m for m in self.messages if m.user_id == user_id]
         return sorted(msgs, key=lambda x: x.timestamp, reverse=True)[:limit]
 
 
-class MockWhatsAppService(service_ports.WhatsAppService):
+class MockWhatsAppService(service_ports.MessagingService):
     def __init__(self):
         self.sent_messages: List[Dict] = []
 
@@ -79,7 +80,7 @@ class MockWhatsAppService(service_ports.WhatsAppService):
 class MockIntentResolver(service_ports.IntentResolver):
     """Mock resolver that echoes back the input for testing."""
 
-    async def resolve(self, text: str, context: Optional[Dict] = None) -> intent_models.IntentResult:
+    async def resolve(self, text: str, context=None) -> intent_models.IntentResult:
         return intent_models.IntentResult(
             intent="unknown",
             confidence=1.0,

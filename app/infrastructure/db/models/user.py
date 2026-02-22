@@ -9,7 +9,7 @@ class User(Base):
     __tablename__ = "users"
     
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    phone_number: Mapped[str] = mapped_column(String, unique=True, index=True)
+    external_id: Mapped[str] = mapped_column(String, unique=True, index=True)  # phone, IG user ID, etc.
     name: Mapped[Optional[str]] = mapped_column(String, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     
