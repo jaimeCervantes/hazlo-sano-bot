@@ -1,0 +1,64 @@
+from abc import ABC, abstractmethod
+from typing import Optional, List, Dict, Any
+from app.domain.models.user import User, UserBase
+from app.domain.models.message import Message, MessageBase
+from app.domain.models.order import Order, OrderBase
+from app.domain.models.product import Product
+from app.domain.models.ai_log import AiTrainingLog
+
+class UserRepository(ABC):
+    @abstractmethod
+    async def get_by_phone(self, phone_number: str) -> Optional[User]:
+        pass
+        
+    @abstractmethod
+    async def create(self, user: UserBase) -> User:
+        pass
+
+class MessageRepository(ABC):
+    @abstractmethod
+    async def create(self, message: MessageBase) -> Message:
+        pass
+    
+    @abstractmethod
+    async def get_by_id(self, message_id: int) -> Optional[Message]:
+        pass
+
+    @abstractmethod
+    async def get_by_whatsapp_id(self, whatsapp_id: str) -> Optional[Message]:
+        pass
+    
+    @abstractmethod
+    async def get_last_messages(self, user_id: int, limit: int = 5) -> List[Message]:
+        pass
+
+class OrderRepository(ABC):
+    @abstractmethod
+    async def create(self, order: OrderBase) -> Order:
+        pass
+
+    @abstractmethod
+    async def get_active_order(self, user_id: int) -> Optional[Order]:
+        pass
+    
+    @abstractmethod
+    async def update(self, order: Order) -> Order:
+        pass
+
+class ProductRepository(ABC):
+    @abstractmethod
+    async def get_all(self) -> List[Product]:
+        pass
+    
+    @abstractmethod
+    async def get_by_id(self, product_id: str) -> Optional[Product]:
+        pass
+
+class AiTrainingLogRepository(ABC):
+    @abstractmethod
+    async def create(self, log: AiTrainingLog) -> AiTrainingLog:
+        pass
+
+    @abstractmethod
+    async def update(self, log: AiTrainingLog) -> AiTrainingLog:
+        pass

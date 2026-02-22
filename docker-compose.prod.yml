@@ -7,7 +7,7 @@ services:
       dockerfile: Dockerfile
     ports:
       # For interpolation, the env_file does not influence the interpolation, but the .env does
-      - "${PORT:-8000}:8080"
+      - "${PORT:-8080}:8080"
     env_file:
       - .env
     # Standard start command without reload

@@ -1,11 +1,9 @@
 import logging
 import traceback
 import httpx
-
-from app.domain.interfaces import WhatsAppService
+from app.domain.ports.services import WhatsAppService
 
 logger = logging.getLogger(__name__)
-
 
 class WhatsAppClient(WhatsAppService):
     def __init__(self, api_token: str, phone_number_id: str):
@@ -33,22 +31,17 @@ class WhatsAppClient(WhatsAppService):
                 return True
             except httpx.HTTPError as e:
                 logger.error("Error sending WhatsApp message to %s: %s", to, e)
-                logger.error("Response body: %s", response.text)
+                try:
+                    logger.error("Response body: %s", response.text)
+                except:
+                    pass
                 logger.error(traceback.format_exc())
                 return False
 
     def format_whatsapp_number(self, phone: str) -> str:
-        # 1. Eliminar cualquier cosa que no sea un número (espacios, +, -, etc)
         cleaned = "".join(filter(str.isdigit, phone))
-
-        # 2. Caso México: Si empieza con 521 y tiene 13 dígitos
-        # Cambiamos 521XXXXXXXXXX -> 52XXXXXXXXXX
         if cleaned.startswith("521") and len(cleaned) == 13:
             cleaned = "52" + cleaned[3:]
-
-        # 3. Caso Argentina: Si empieza con 549 y tiene 13 dígitos
-        # Cambiamos 549XXXXXXXXXX -> 54XXXXXXXXXX
         elif cleaned.startswith("549") and len(cleaned) == 13:
             cleaned = "54" + cleaned[3:]
-
         return cleaned

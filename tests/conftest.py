@@ -5,6 +5,7 @@ from pydantic_settings import BaseSettings
 from main import app
 from app.api import dependencies
 from app.core.config import Settings
+from unittest.mock import AsyncMock, MagicMock
 from tests.mocks import (
     InMemoryUserRepository,
     InMemoryMessageRepository,
@@ -55,12 +56,25 @@ def mock_intent_resolver():
 @pytest.fixture
 def client(test_settings, mock_user_repo, mock_message_repo, mock_whatsapp_service, mock_intent_resolver):
     from app.core.config import get_settings
+    from app.use_cases.messages import MessageUseCases
 
     app.dependency_overrides[get_settings] = lambda: test_settings
     app.dependency_overrides[dependencies.get_user_repository] = lambda: mock_user_repo
     app.dependency_overrides[dependencies.get_message_repository] = lambda: mock_message_repo
-    app.dependency_overrides[dependencies.get_whatsapp_service] = lambda: mock_whatsapp_service
+    app.dependency_overrides[dependencies.get_messaging_service] = lambda: mock_whatsapp_service
     app.dependency_overrides[dependencies.get_intent_resolver] = lambda: mock_intent_resolver
+    
+    # Mock product and order repos if needed, but for now we need use_cases
+    # Since use_cases in the endpoint is a dependency, we MUST override it too
+    mock_use_cases = MessageUseCases(
+        message_repo=mock_message_repo,
+        user_repo=mock_user_repo,
+        messaging_service=mock_whatsapp_service,
+        intent_resolver=mock_intent_resolver,
+        product_repo=MagicMock(), # we can use MagicMock for these since they are internal to use_cases
+        order_repo=MagicMock()
+    )
+    app.dependency_overrides[dependencies.get_message_use_cases] = lambda: mock_use_cases
 
     with TestClient(app) as client:
         yield client

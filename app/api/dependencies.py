@@ -1,67 +1,69 @@
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.core.config import Settings, get_settings
 from app.infrastructure.database import get_db
-from app.infrastructure.repositories import (
-    PostgresUserRepository, 
-    PostgresMessageRepository, 
-    PostgresProductRepository, 
-    PostgresOrderRepository
-)
-from app.infrastructure.whatsapp import WhatsAppClient
-from app.infrastructure.intent_resolver import StubIntentResolver, GeminiIntentResolver
+from app.core.config import get_settings
+from app.infrastructure.db.repositories.user import PostgresUserRepository
+from app.infrastructure.db.repositories.message import PostgresMessageRepository
+from app.infrastructure.db.repositories.order import PostgresOrderRepository
+from app.infrastructure.db.repositories.product import PostgresProductRepository
+from app.infrastructure.db.repositories.ai_log import PostgresAiTrainingLogRepository
+from app.infrastructure.clients.whatsapp import WhatsAppClient
+from app.infrastructure.clients.gemini import GeminiIntentResolver, StubIntentResolver
 from app.use_cases.messages import MessageUseCases
-from app.domain.interfaces import (
-    UserRepository, 
-    MessageRepository, 
-    WhatsAppService, 
-    IntentResolver, 
-    ProductRepository, 
-    OrderRepository
-)
+from app.domain.ports import repositories, services
 
-
-async def get_user_repository(session: AsyncSession = Depends(get_db)) -> UserRepository:
+async def get_user_repository(session: AsyncSession = Depends(get_db)) -> repositories.UserRepository:
     return PostgresUserRepository(session)
 
-
-async def get_message_repository(session: AsyncSession = Depends(get_db)) -> MessageRepository:
+async def get_message_repository(session: AsyncSession = Depends(get_db)) -> repositories.MessageRepository:
     return PostgresMessageRepository(session)
 
-async def get_product_repository(session: AsyncSession = Depends(get_db)) -> ProductRepository:
-    return PostgresProductRepository(session)
-
-async def get_order_repository(session: AsyncSession = Depends(get_db)) -> OrderRepository:
+async def get_order_repository(session: AsyncSession = Depends(get_db)) -> repositories.OrderRepository:
     return PostgresOrderRepository(session)
 
+async def get_product_repository(session: AsyncSession = Depends(get_db)) -> repositories.ProductRepository:
+    return PostgresProductRepository(session)
 
-async def get_whatsapp_service(settings: Settings = Depends(get_settings)) -> WhatsAppService:
+async def get_ai_log_repository(session: AsyncSession = Depends(get_db)) -> repositories.AiTrainingLogRepository:
+    return PostgresAiTrainingLogRepository(session)
+
+async def get_messaging_service(settings=Depends(get_settings)) -> services.MessagingService:
     return WhatsAppClient(
         api_token=settings.WHATSAPP_API_TOKEN,
-        phone_number_id=settings.WHATSAPP_PHONE_NUMBER_ID,
+        phone_number_id=settings.WHATSAPP_PHONE_NUMBER_ID
     )
 
+from app.infrastructure.clients.prompts.hazlo_sano import HazloSanoPromptProvider
 
-async def get_intent_resolver(settings: Settings = Depends(get_settings)) -> IntentResolver:
+async def get_prompt_provider() -> services.PromptProvider:
+    return HazloSanoPromptProvider()
+
+async def get_intent_resolver(
+    settings=Depends(get_settings),
+    ai_log_repo=Depends(get_ai_log_repository),
+    prompt_provider=Depends(get_prompt_provider)
+) -> services.IntentResolver:
     if settings.GEMINI_API_KEY:
-        return GeminiIntentResolver(api_key=settings.GEMINI_API_KEY)
+        return GeminiIntentResolver(
+            api_key=settings.GEMINI_API_KEY,
+            prompt_provider=prompt_provider,
+            ai_training_log_repo=ai_log_repo
+        )
     return StubIntentResolver()
 
-
 async def get_message_use_cases(
-    user_repo: UserRepository = Depends(get_user_repository),
-    message_repo: MessageRepository = Depends(get_message_repository),
-    whatsapp_service: WhatsAppService = Depends(get_whatsapp_service),
-    intent_resolver: IntentResolver = Depends(get_intent_resolver),
-    product_repo: ProductRepository = Depends(get_product_repository),
-    order_repo: OrderRepository = Depends(get_order_repository),
+    message_repo=Depends(get_message_repository),
+    user_repo=Depends(get_user_repository),
+    messaging_service=Depends(get_messaging_service),
+    intent_resolver=Depends(get_intent_resolver),
+    product_repo=Depends(get_product_repository),
+    order_repo=Depends(get_order_repository),
 ) -> MessageUseCases:
     return MessageUseCases(
-        message_repo=message_repo, 
-        user_repo=user_repo, 
-        whatsapp_service=whatsapp_service, 
+        message_repo=message_repo,
+        user_repo=user_repo,
+        messaging_service=messaging_service,
         intent_resolver=intent_resolver,
         product_repo=product_repo,
-        order_repo=order_repo
+        order_repo=order_repo,
     )

@@ -1,20 +1,24 @@
 from typing import Optional, List, Dict
 from datetime import datetime
 from zoneinfo import ZoneInfo
+from app.domain.ports import repositories as ports
+from app.domain.ports import services as service_ports
+from app.domain.models import user as user_models
+from app.domain.models import message as message_models
+from app.domain.models import intent as intent_models
+from app.domain.models import order as order_models
 
-from app.domain import interfaces, entities
 
-
-class InMemoryUserRepository(interfaces.UserRepository):
+class InMemoryUserRepository(ports.UserRepository):
     def __init__(self):
-        self.users: Dict[str, entities.User] = {}
+        self.users: Dict[str, user_models.User] = {}
         self.current_id = 1
 
-    async def get_by_phone(self, phone_number: str) -> Optional[entities.User]:
+    async def get_by_phone(self, phone_number: str) -> Optional[user_models.User]:
         return self.users.get(phone_number)
 
-    async def create(self, user: entities.UserBase) -> entities.User:
-        new_user = entities.User(
+    async def create(self, user: user_models.UserBase) -> user_models.User:
+        new_user = user_models.User(
             id=self.current_id,
             phone_number=user.phone_number,
             name=user.name,
@@ -25,13 +29,13 @@ class InMemoryUserRepository(interfaces.UserRepository):
         return new_user
 
 
-class InMemoryMessageRepository(interfaces.MessageRepository):
+class InMemoryMessageRepository(ports.MessageRepository):
     def __init__(self):
-        self.messages: List[entities.Message] = []
+        self.messages: List[message_models.Message] = []
         self.current_id = 1
 
-    async def create(self, message: entities.MessageBase) -> entities.Message:
-        new_message = entities.Message(
+    async def create(self, message: message_models.MessageBase) -> message_models.Message:
+        new_message = message_models.Message(
             id=self.current_id,
             user_id=message.user_id,
             type=message.type,
@@ -45,20 +49,24 @@ class InMemoryMessageRepository(interfaces.MessageRepository):
         self.current_id += 1
         return new_message
 
-    async def get_by_id(self, message_id: int) -> Optional[entities.Message]:
+    async def get_by_id(self, message_id: int) -> Optional[message_models.Message]:
         for msg in self.messages:
             if msg.id == message_id:
                 return msg
         return None
 
-    async def get_by_whatsapp_id(self, whatsapp_id: str) -> Optional[entities.Message]:
+    async def get_by_whatsapp_id(self, whatsapp_id: str) -> Optional[message_models.Message]:
         for msg in self.messages:
             if msg.whatsapp_id == whatsapp_id:
                 return msg
         return None
+        
+    async def get_last_messages(self, user_id: int, limit: int = 5) -> List[message_models.Message]:
+        msgs = [m for m in self.messages if m.user_id == user_id]
+        return sorted(msgs, key=lambda x: x.timestamp, reverse=True)[:limit]
 
 
-class MockWhatsAppService(interfaces.WhatsAppService):
+class MockWhatsAppService(service_ports.WhatsAppService):
     def __init__(self):
         self.sent_messages: List[Dict] = []
 
@@ -68,11 +76,11 @@ class MockWhatsAppService(interfaces.WhatsAppService):
         return True
 
 
-class MockIntentResolver(interfaces.IntentResolver):
+class MockIntentResolver(service_ports.IntentResolver):
     """Mock resolver that echoes back the input for testing."""
 
-    async def resolve(self, text: str, context: Optional[Dict] = None) -> entities.IntentResult:
-        return entities.IntentResult(
+    async def resolve(self, text: str, context: Optional[Dict] = None) -> intent_models.IntentResult:
+        return intent_models.IntentResult(
             intent="unknown",
             confidence=1.0,
             response_text=f"Mock response to: {text}"

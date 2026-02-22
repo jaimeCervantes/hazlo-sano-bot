@@ -15,18 +15,18 @@
               │ Webhook POST
               ▼
 ┌──────────────────────────────────────────┐
-│ /api/whatsapp/incoming                   │
+│ /api/v1/whatsapp/webhook                 │
 │ (FastApi API Route)                      │
 │                                          │
 │ - Valida firma WhatsApp                  │
 │ - Extrae phone, text, messageId          │
-│ - Guarda rawMessage (logs)               │
+│ - Guarda rawMessage (via backgrounds)    │
 └─────────────┬────────────────────────────┘
               │
               ▼
 ┌──────────────────────────────────────────┐
 │ CONVERSATION STATE MANAGER               │
-│ (Firestore / Redis / PostgreSQL)         │
+│ (PostgreSQL)                             │
 │                                          │
 │ - Estado actual del usuario              │
 │ - Pedido en progreso                     │
@@ -36,7 +36,7 @@
               │
               ▼
 ┌──────────────────────────────────────────┐
-│ INTENT ROUTER (Reglas duras)              │
+│ INTENT ROUTER (GenAI / Gemini)           │
 │                                          │
 │ Decide:                                  │
 │ - pedido_comida                          │
@@ -50,34 +50,25 @@
       │                │
       ▼                ▼
 ┌───────────────┐   ┌──────────────────────────┐
-│ LÓGICA FIJA   │   │   MODELO / LLM            │
-│ (sin IA)      │   │ /api/ai/respond           │
+│ LÓGICA FIJA   │   │   ESTRATEGIA PROMPT       │
+│ (sin IA)      │   │ (HazloSanoPromptProvider) │
 │               │   │                           │
 │ - Menú        │   │ - Texto persuasivo        │
 │ - Precios     │   │ - Salud / hábitos         │
 │ - Stock       │   │ - CTA emocional           │
-│ - Cantidades  │   │ - Sugerencias             │
+│ - Cantidades  │   │ - Sugerencia producto     │
 └───────┬───────┘   └─────────────┬────────────┘
         │                          │
         └──────────┬───────────────┘
                    ▼
 ┌──────────────────────────────────────────┐
-│ RESPONSE BUILDER                          │
+│ USE CASES (MessageUseCases)              │
 │                                          │
-│ Convierte respuesta a:                   │
-│ - Texto WhatsApp                         │
-│ - Botones                                │
-│ - Listas                                 │
-│ - Confirmaciones                         │
-└─────────────┬────────────────────────────┘
-              │
-              ▼
-┌──────────────────────────┐
-│ /api/whatsapp/send       │
-│                          │
-│ - Envía mensaje final    │
-│ - Maneja errores         │
-└─────────────┬────────────┘
+│ Coordina:                                │
+│ - WhatsAppService.send                   │
+│ - repositories.update                    │
+│ - AI Intent Resolution                   │
+└──────────────────────────────────────────┘
               │
               ▼
 ┌──────────────────────────┐
@@ -141,9 +132,61 @@ Muestra opciones válidas
 ↓
 Usuario elige (número o botón)
 ↓
-Sistema ejecuta acción
-↓
-Siguiente estado
+Sistema# Architecture: Clean Architecture
+
+The project follows Clean Architecture principles to ensure modularity, maintainability, and testability.
+
+## Project Structure
+
+```text
+backend/
+├── app/
+│   ├── api/                # Application Layer (FastAPI)
+│   │   ├── dependencies.py # DI Container
+│   │   └── endpoints/      # API Routes
+│   ├── domain/             # Domain Layer (Pure Logic)
+│   │   ├── models/         # Entities
+│   │   └── ports/          # Repository/Service Interfaces
+│   ├── infrastructure/     # Infrastructure Layer (External)
+│   │   ├── clients/        # WhatsApp, Gemini Clients
+│   │   └── db/             # Persistence
+│   ├── use_cases/          # Use Case Layer (Orchestration)
+│   └── core/               # Configuration & Security
+├── alembic/                # Database Migrations
+├── tests/                  # Automated Tests (Unit, BDD, Integration)
+└── main.py                 # App Entry Point
+```
+
+## Core Layers
+
+1. **Domain Layer**: Contains pure Python data models and interfaces (ports). No dependencies on external libraries or databases.
+2. **Infrastructure Layer**: Concrete implementations of external services and repositories. Handles database persistence and API calls to third-party services.
+3. **Use Case Layer**: Orchestrates business logic, coordinating between repositories and services to fulfill a specific user intent.
+4. **Application Layer**: FastAPI endpoints and dependency injection system.
+
+## Prompt Strategy Pattern
+
+To support multiple platforms (WhatsApp, Messenger, Instagram) and different client requirements, prompt construction is decoupled from the AI model logic:
+
+- **`PromptProvider` Interface**: Defines the contract for building prompts.
+- **`HazloSanoPromptProvider`**: Concrete implementation for the core WhatsApp business logic.
+- **Strategy Selection**: Controlled via Dependency Injection in `app/api/dependencies.py`.
+
+## Extensibility
+
+This architecture is designed for growth:
+
+- **New Channels**: To add Messenger or Instagram, implement a generic `MessagingService` port. The `MessageUseCases` remain platform-agnostic, while specific infrastructure clients handle the delivery.
+- **New AI Models**: To swap Gemini for another LLM, implement the `IntentResolver` port.
+- **New Business Rules**: Add them to `app/use_cases/` without affecting infra or API layers.
+
+## AI Interaction Logging
+
+Interactions with the AI are logged in the `ai_training_logs` table. This data is valuable for:
+
+- Monitoring AI performance and accuracy.
+- Collecting high-quality samples for future model fine-tuning.
+- Manual review of AI responses to provide corrected examples.
 
 # Communication model between layers
 
@@ -220,7 +263,7 @@ alembic upgrade head
 ### Example:
 
 ```
-modelos (database.py)                   base de datos
+infra/db/models/                      base de datos
 ┌─────────────────────┐            ┌─────────────────────┐
 │ class User(Base)    │            │                     │
 │ class Message(Base) │            │   (vacía)           │
@@ -275,12 +318,21 @@ docker-compose up
 # To rebuild the images
 docker-compose up --build
 
+# cargar variables de entorno para interpolación
+docker compose --env-file .env.database --env-file .env.backend up -d
+
 # Run migrations, you can open a new terminal and run:
 docker-compose exec backend alembic upgrade head
 ```
 
 The API will be available at `http://localhost:8000` (mapped from container 8080).
 The Database is exposed at `localhost:5432`.
+
+### Connect to local DB
+
+```bash
+docker exec -it backend-db-1 psql -U postgres -d hazlosano
+```
 
 ## Production Build
 

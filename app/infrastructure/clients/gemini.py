@@ -1,0 +1,97 @@
+import logging
+import json
+import time
+import uuid
+import unicodedata
+from google import genai
+from typing import Optional, Dict, Any
+from datetime import datetime
+
+from app.domain.ports.services import IntentResolver, PromptProvider
+from app.domain.ports.repositories import AiTrainingLogRepository
+from app.domain.models.intent import IntentResult
+from app.domain.models.ai_log import AiTrainingLog
+from app.infrastructure.intents_dicts import _INTENT_KEYWORDS, _INTENT_RESPONSES, _DEFAULT_RESPONSE
+
+logger = logging.getLogger(__name__)
+
+class GeminiIntentResolver(IntentResolver):
+    def __init__(self, api_key: str, prompt_provider: PromptProvider, ai_training_log_repo: Optional[AiTrainingLogRepository] = None):
+        self.client = genai.Client(api_key=api_key)
+        self.prompt_provider = prompt_provider
+        self.ai_training_log_repo = ai_training_log_repo
+        self.model_name = 'gemini-flash-latest'
+
+    async def resolve(self, text: str, context: Optional[Dict[str, Any]] = None) -> IntentResult:
+        start_time = time.time()
+        prompt = self.prompt_provider.build_prompt(text, context)
+        response_json = {}
+        tokens_used = 0
+        response_text = ""
+        
+        try:
+            response = await self.client.aio.models.generate_content(
+                model=self.model_name,
+                contents=prompt,
+                config={
+                    'response_mime_type': 'application/json',
+                }
+            )
+            
+            response_json = json.loads(response.text)
+            response_text = response_json.get("response_text", "")
+            
+            if hasattr(response, 'usage_metadata'):
+                tokens_used = getattr(response.usage_metadata, 'total_token_count', 0)
+
+            result = IntentResult(
+                intent=response_json.get("intent", "unknown"),
+                confidence=response_json.get("confidence", 0.0),
+                entities=response_json.get("entities", {}),
+                response_text=response_text
+            )
+            
+            latency = int((time.time() - start_time) * 1000)
+            
+            if self.ai_training_log_repo:
+                user_id = context.get("user_id") if context else None
+                log_entry = AiTrainingLog(
+                    id=str(uuid.uuid4()),
+                    user_id=user_id,
+                    user_query=text,
+                    prompt_used=prompt,
+                    model_name=self.model_name,
+                    raw_response=response_json,
+                    response_text=response_text,
+                    latency_ms=latency,
+                    tokens_used=tokens_used,
+                    created_at=datetime.now()
+                )
+                await self.ai_training_log_repo.create(log_entry)
+
+            return result
+        except Exception as e:
+            logger.error(f"Gemini resolution failed: {e}")
+            return await StubIntentResolver().resolve(text, context)
+
+
+class StubIntentResolver(IntentResolver):
+    """Keyword-based intent resolver (Fallback)."""
+
+    async def resolve(self, text: str, context: Optional[Dict[str, Any]] = None) -> IntentResult:
+        normalised = _normalise(text)
+
+        for intent, keywords in _INTENT_KEYWORDS.items():
+            for keyword in keywords:
+                if keyword in normalised:
+                    return IntentResult(
+                        intent=intent,
+                        confidence=1.0,
+                        response_text=_INTENT_RESPONSES[intent]
+                    )
+
+        return IntentResult(
+            intent="unknown",
+            confidence=0.0,
+            response_text=_DEFAULT_RESPONSE
+        )
