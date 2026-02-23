@@ -26,7 +26,16 @@ INITIAL_PRODUCTS = [
         id="hazlo_sano_1",
         name="Super Bowl 18 ingredientes",
         price=80.00,
-        description="Proteína vegetal, ligero y súper nutritivo. 15 ingredientes para tu microbiota, tu segundo cerebro. INGREDIENTES: Nuez, almendras, arándanos, fresa, espinacas, lechuga, aguacate, zanahoria, pepino, jícama, jitomate, cebolla, manzana, uva, queso, ajonjolí negro, arroz integral, frijoles hervidos o refritos.  Y el aderezo de tu preferencia. Aderezos artesanales/caseros: Dorado, Vinagreta balsámica, Ranch",
+        description="""Proteína vegetal, ligero y súper nutritivo.
+18 ingredientes para tu microbiota, tu segundo cerebro.
+INGREDIENTES:
+Nuez, almendras, arándanos, fresa, espinacas, lechuga, aguacate, zanahoria, pepino, jícama, jitomate, cebolla, manzana, uva, queso, ajonjolí negro, arroz integral, frijoles hervidos o refritos.
+Y el aderezo de tu preferencia.
+Aderezos artesanales/caseros:
+- Dorado
+- Vinagreta balsámica
+- Ranch
+        """,
         category="Alimentación",
         sub_category="Ensaladas",
         image_url="https://storage.googleapis.com/products_and_services/images/00-2-pechuga-a-la-naranja.jpeg",
@@ -36,10 +45,20 @@ INITIAL_PRODUCTS = [
         id="hazlo_sano_2",
         name="Pechuga asada",
         price=105.00,
-        description="Proteína magra para recuperación muscular y Grasas Buenas + Pan de masa madre con crema de cacahuate y fruta + Super Bowl de 18 ingredientes (Proteína vegetal, ligero y súper nutritivo. 15 ingredientes para tu microbiota, tu segundo cerebro. INGREDIENTES: Nuez, almendras, arándanos, fresa, espinacas, lechuga, aguacate, zanahoria, pepino, jícama, jitomate, cebolla, manzana, uva, queso, ajonjolí negro, arroz integral, frijoles hervidos o refritos.  Y el aderezo de tu preferencia). Aderezos artesanales/caseros: Dorado, Vinagreta balsámica, Ranch",
+        description="""Proteína magra para recuperación muscular y Grasas Buenas
++ Pan de masa madre con crema de cacahuate y fruta
++ Super Bowl de 18 ingredientes (Proteína vegetal, ligero y súper nutritivo. 18 ingredientes para tu microbiota, tu segundo cerebro.
+INGREDIENTES: Nuez, almendras, arándanos, fresa, espinacas, lechuga, aguacate, zanahoria, pepino, jícama, jitomate, cebolla, manzana, uva, queso, ajonjolí negro, arroz integral, frijoles hervidos o refritos.
+Y el aderezo de tu preferencia).
+Aderezos artesanales/caseros:
+- Dorado
+- Vinagreta balsámica,
+- Ranch
+        """,
         category="Alimentación",
         sub_category="Comidas",
         image_url="https://storage.googleapis.com/products_and_services/images/00-4-r.jpeg",
+        product_url="https://wa.me/p/25399356093059170/5212781126948",
         tags=["proteína", "Proteína magra", "vegetales", "frutos secos", "fruta", "fresa", "uva", "arroz", "frijol"]
     ),
 ]

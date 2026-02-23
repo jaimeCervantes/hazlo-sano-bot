@@ -44,7 +44,7 @@ class WhatsAppClient(WhatsAppService):
         caption = f"*{product.name}*\n"
         if product.description:
             caption += f"{product.description}\n"
-        caption += f"_Precio: ${product.price:.2f}_\n"
+        caption += f"*Precio: ${product.price:.2f}*\n"
 
         if product.product_url:
             caption += f"\n👉 *Más detalles / Comprar:* {product.product_url}\n"
