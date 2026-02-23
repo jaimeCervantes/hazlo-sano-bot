@@ -19,6 +19,8 @@ async def test_message_use_case_add_item_intent():
     mock_intent_resolver = AsyncMock()
     mock_product_repo = AsyncMock()
     mock_order_repo = AsyncMock()
+    mock_embedding_service = AsyncMock()
+    mock_embedding_service.generate_embedding.return_value = [0.0] * 768
 
     # No existing message (no duplicate)
     mock_message_repo.get_by_external_message_id.return_value = None
@@ -29,6 +31,7 @@ async def test_message_use_case_add_item_intent():
 
     product = product_models.Product(id="p1", name="Jugo Verde", price=50.0)
     mock_product_repo.get_all.return_value = [product]
+    mock_product_repo.search_semantic.return_value = [product]
 
     mock_order_repo.get_active_order.return_value = None
 
@@ -45,7 +48,7 @@ async def test_message_use_case_add_item_intent():
     )
 
     mock_intent_resolver.resolve.return_value = intent_models.IntentResult(
-        intent="pedido_comida",
+        intent="Order food",
         confidence=0.9,
         entities={"product_name": "Jugo Verde", "quantity": 2},
         response_text="AI suggested response"
@@ -53,7 +56,8 @@ async def test_message_use_case_add_item_intent():
 
     use_case = MessageUseCases(
         mock_message_repo, mock_user_repo, mock_messaging,
-        mock_intent_resolver, mock_product_repo, mock_order_repo
+        mock_intent_resolver, mock_product_repo, mock_order_repo,
+        mock_embedding_service
     )
 
     incoming = IncomingMessage(
@@ -68,7 +72,7 @@ async def test_message_use_case_add_item_intent():
 
     # Assertions
     mock_user_repo.get_by_external_id.assert_awaited()
-    mock_product_repo.get_all.assert_awaited()
+    mock_product_repo.search_semantic.assert_awaited()
     mock_intent_resolver.resolve.assert_awaited()
     assert mock_order_repo.create.called
     assert mock_order_repo.update.called

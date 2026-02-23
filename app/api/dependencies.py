@@ -51,6 +51,11 @@ async def get_intent_resolver(
         )
     return StubIntentResolver()
 
+from app.infrastructure.clients.embeddings import GeminiEmbeddingService
+
+async def get_embedding_service(settings=Depends(get_settings)) -> services.EmbeddingService:
+    return GeminiEmbeddingService(api_key=settings.GEMINI_API_KEY)
+
 async def get_message_use_cases(
     message_repo=Depends(get_message_repository),
     user_repo=Depends(get_user_repository),
@@ -58,6 +63,7 @@ async def get_message_use_cases(
     intent_resolver=Depends(get_intent_resolver),
     product_repo=Depends(get_product_repository),
     order_repo=Depends(get_order_repository),
+    embedding_service=Depends(get_embedding_service),
 ) -> MessageUseCases:
     return MessageUseCases(
         message_repo=message_repo,
@@ -66,4 +72,5 @@ async def get_message_use_cases(
         intent_resolver=intent_resolver,
         product_repo=product_repo,
         order_repo=order_repo,
+        embedding_service=embedding_service,
     )

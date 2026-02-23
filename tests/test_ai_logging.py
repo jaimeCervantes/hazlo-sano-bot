@@ -34,7 +34,7 @@ async def test_gemini_resolver_logs_to_db():
         # Mock Gemini Client
         mock_response = MagicMock()
         mock_response.text = json.dumps({
-            "intent": "saludo",
+            "intent": "Greeting",
             "confidence": 0.95,
             "entities": {},
             "response_text": "¡Hola! ¿En qué puedo ayudarte?"
@@ -50,7 +50,7 @@ async def test_gemini_resolver_logs_to_db():
         result = await resolver.resolve(user_query, context={"user_id": 1})
         
         # Verify result
-        assert result.intent == "saludo"
+        assert result.intent == "Greeting"
         assert result.response_text == "¡Hola! ¿En qué puedo ayudarte?"
         
         # Verify DB record

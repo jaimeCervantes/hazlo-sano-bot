@@ -21,6 +21,7 @@ class MessageUseCases:
         intent_resolver: services.IntentResolver,
         product_repo: repositories.ProductRepository,
         order_repo: repositories.OrderRepository,
+        embedding_service: services.EmbeddingService,
     ):
         self.message_repo = message_repo
         self.user_repo = user_repo
@@ -28,16 +29,11 @@ class MessageUseCases:
         self.intent_resolver = intent_resolver
         self.product_repo = product_repo
         self.order_repo = order_repo
+        self.embedding_service = embedding_service
         self.order_use_cases = OrderUseCases(order_repo)
 
     async def handle(self, msg: IncomingMessage) -> None:
-        """Process a channel-agnostic IncomingMessage.
-
-        This method is platform-neutral: it does not know or care whether the
-        message originated from WhatsApp, Instagram DM, Messenger, Telegram, etc.
-        Channel-specific parsing is the responsibility of the infrastructure layer
-        (e.g. WhatsAppPayloadParser).
-        """
+        """Process a channel-agnostic IncomingMessage."""
         try:
             # ── Deduplication ────────────────────────────────────────────────
             existing = await self.message_repo.get_by_external_message_id(msg.external_message_id)
@@ -63,9 +59,15 @@ class MessageUseCases:
             )
             saved_message = await self.message_repo.create(incoming_message)
 
-            # ── Build context for AI ─────────────────────────────────────────
+            # ── Build context for AI with Semantic Search ───────────────────
             active_order = await self.order_repo.get_active_order(user.id)
-            products = await self.product_repo.get_all()
+            
+            # Generate embedding for the user's message to find relevant products/services
+            query_embedding = await self.embedding_service.generate_embedding(msg.text)
+            
+            # Retrieve top 10 most relevant products/services
+            products = await self.product_repo.search_semantic(query_embedding, limit=5)
+            
             context = {
                 "user": {"name": user.name, "external_id": user.external_id},
                 "user_id": user.id,
@@ -81,7 +83,7 @@ class MessageUseCases:
 
             response_text = intent_result.response_text or "No entendí, ¿podrías repetir?"
 
-            if intent_result.intent == "pedido_comida":
+            if intent_result.intent == "Order food":
                 if intent_result.confidence < 0.7:
                     response_text = (
                         "No estoy seguro de qué quieres pedir. "
@@ -92,8 +94,33 @@ class MessageUseCases:
                         user, intent_result, products, active_order
                     )
 
-            # ── Send reply ───────────────────────────────────────────────────
+            # ── Send main text reply ─────────────────────────────────────────
             await self.messaging_service.send_message(msg.sender_id, response_text)
+
+            # ── Semantic Search & Rich Multimedia Follow-up ──────────────────
+            # Always perform semantic search to see if the interaction relates to products/services.
+            # Use intent, confidence, and AI response to find matching products.
+            search_query = f"User intent: {intent_result.intent} (confidence: {intent_result.confidence}). AI Response: {response_text}"
+            logger.info("Performing rich semantic search: %s", search_query)
+            
+            rich_query_embedding = await self.embedding_service.generate_embedding(search_query)
+            
+            # Threshold of 0.3 means we want a high cosine similarity (> 0.7)
+            # Limit to top 2 results to avoid spamming the user
+            recommended_products = await self.product_repo.search_semantic(rich_query_embedding, limit=2, threshold=0.3)
+
+            # Check if intent is product/service related OR high confidence matches exist
+            product_related_intents = [
+                "Order food", "See menu", "Natural and nutritious food",
+                "Conscious movement and exercise", "Emotional and psychological health"
+            ]
+            
+            if recommended_products and (intent_result.intent in product_related_intents or intent_result.confidence > 0.6):
+                logger.info("Found %d relevant products within threshold, sending rich media messages.", len(recommended_products))
+                for prod in recommended_products:
+                    await self.messaging_service.send_product_message(msg.sender_id, prod)
+            else:
+                logger.info("No relevant products found within the threshold limit.")
 
             # ── Persist outgoing message ─────────────────────────────────────
             outgoing_message = message_models.MessageBase(

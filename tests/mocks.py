@@ -70,10 +70,16 @@ class InMemoryMessageRepository(ports.MessageRepository):
 class MockWhatsAppService(service_ports.MessagingService):
     def __init__(self):
         self.sent_messages: List[Dict] = []
+        self.sent_products: List[Dict] = []
 
     async def send_message(self, to: str, content: str) -> bool:
         print(f"Mock send_message called with to: {to}, content: {content}")
         self.sent_messages.append({"to": to, "content": content})
+        return True
+
+    async def send_product_message(self, to: str, product) -> bool:
+        print(f"Mock send_product_message called with to: {to}, product: {product.name}")
+        self.sent_products.append({"to": to, "product": product})
         return True
 
 
@@ -86,3 +92,8 @@ class MockIntentResolver(service_ports.IntentResolver):
             confidence=1.0,
             response_text=f"Mock response to: {text}"
         )
+
+
+class MockEmbeddingService(service_ports.EmbeddingService):
+    async def generate_embedding(self, text: str) -> List[float]:
+        return [0.0] * 768

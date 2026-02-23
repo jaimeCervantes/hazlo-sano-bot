@@ -4,7 +4,7 @@ Covers behaviour that isn't exercised by the broader BDD tests:
 - Deduplication (duplicate external_message_id)
 - Auto-creation of new user on first contact
 - Low-confidence food-order fallback message
-- Non-food-order intent (e.g. salud) goes straight to AI response
+- Non-food-order intent (e.g. Sleep and rest) goes straight to AI response
 - Outgoing message is always persisted
 - messaging_service receives the reply
 """
@@ -40,7 +40,8 @@ def make_saved_message(content="Hola"):
 
 def build_use_case(
     message_repo=None, user_repo=None, messaging=None,
-    intent_resolver=None, product_repo=None, order_repo=None
+    intent_resolver=None, product_repo=None, order_repo=None,
+    embedding_service=None
 ):
     return MessageUseCases(
         message_repo=message_repo or AsyncMock(),
@@ -49,6 +50,7 @@ def build_use_case(
         intent_resolver=intent_resolver or AsyncMock(),
         product_repo=product_repo or AsyncMock(),
         order_repo=order_repo or AsyncMock(),
+        embedding_service=embedding_service or AsyncMock(),
     )
 
 
@@ -87,7 +89,7 @@ async def test_new_user_is_created_on_first_contact():
 
     intent_resolver = AsyncMock()
     intent_resolver.resolve.return_value = intent_models.IntentResult(
-        intent="saludo", confidence=1.0, response_text="¡Hola!"
+        intent="Greeting", confidence=1.0, response_text="¡Hola!"
     )
     product_repo = AsyncMock()
     product_repo.get_all.return_value = []
@@ -109,7 +111,7 @@ async def test_new_user_is_created_on_first_contact():
 
 @pytest.mark.asyncio
 async def test_low_confidence_food_intent_sends_clarification():
-    """confidence < 0.7 on pedido_comida → clarification message, not order handling."""
+    """confidence < 0.7 on Order food → clarification message, not order handling."""
     message_repo = AsyncMock()
     message_repo.get_by_external_message_id.return_value = None
     message_repo.create.return_value = make_saved_message("quiero algo")
@@ -120,7 +122,7 @@ async def test_low_confidence_food_intent_sends_clarification():
 
     intent_resolver = AsyncMock()
     intent_resolver.resolve.return_value = intent_models.IntentResult(
-        intent="pedido_comida", confidence=0.5, response_text="Algo rico"
+        intent="Order food", confidence=0.5, response_text="Algo rico"
     )
     product_repo = AsyncMock()
     product_repo.get_all.return_value = []
@@ -142,7 +144,7 @@ async def test_low_confidence_food_intent_sends_clarification():
 
 @pytest.mark.asyncio
 async def test_non_food_intent_sends_ai_response_directly():
-    """For any intent other than pedido_comida, the AI response is sent as-is."""
+    """For any intent other than Order food, the AI response is sent as-is."""
     message_repo = AsyncMock()
     message_repo.get_by_external_message_id.return_value = None
     message_repo.create.return_value = make_saved_message("¿cómo duermo mejor?")
@@ -153,7 +155,7 @@ async def test_non_food_intent_sends_ai_response_directly():
 
     intent_resolver = AsyncMock()
     intent_resolver.resolve.return_value = intent_models.IntentResult(
-        intent="salud", confidence=0.95, response_text="Duerme 8 horas."
+        intent="Sleep and rest", confidence=0.95, response_text="Duerme 8 horas."
     )
     product_repo = AsyncMock()
     product_repo.get_all.return_value = []
@@ -185,7 +187,7 @@ async def test_outgoing_message_always_persisted():
 
     intent_resolver = AsyncMock()
     intent_resolver.resolve.return_value = intent_models.IntentResult(
-        intent="saludo", confidence=1.0, response_text="¡Hola!"
+        intent="Greeting", confidence=1.0, response_text="¡Hola!"
     )
     product_repo = AsyncMock()
     product_repo.get_all.return_value = []

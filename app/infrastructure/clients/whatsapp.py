@@ -38,6 +38,49 @@ class WhatsAppClient(WhatsAppService):
                 logger.error(traceback.format_exc())
                 return False
 
+    async def send_product_message(self, to: str, product) -> bool:
+        """Sends a rich multimedia message (image + caption) with product details."""
+        # Ensure we don't exceed the WhatsApp caption limit (1024 chars)
+        caption = f"*{product.name}*\n"
+        if product.description:
+            caption += f"{product.description}\n"
+        caption += f"_Precio: ${product.price:.2f}_\n"
+
+        if product.product_url:
+            caption += f"\n👉 *Más detalles / Comprar:* {product.product_url}\n"
+        else:
+            caption += "\n"
+        
+        # WhatsApp requires a valid URL, so fallback to a placeholder if none is provided
+        image_url = product.image_url or "https://via.placeholder.com/400x400.png?text=Producto"
+
+        data = {
+            "messaging_product": "whatsapp",
+            "to": self.format_whatsapp_number(to),
+            "type": "image",
+            "image": {
+                "link": image_url,
+                "caption": caption[:1024]
+            }
+        }
+
+        logger.debug("Sending product message to %s with payload: %s", to, data)
+
+        async with httpx.AsyncClient() as client:
+            try:
+                response = await client.post(self.api_url, headers=self.headers, json=data)
+                logger.debug("WhatsApp API product message response [%s]: %s", response.status_code, response.text)
+                response.raise_for_status()
+                return True
+            except httpx.HTTPError as e:
+                logger.error("Error sending WhatsApp product message to %s: %s", to, e)
+                try:
+                    logger.error("Response body: %s", response.text)
+                except:
+                    pass
+                logger.error(traceback.format_exc())
+                return False
+
     def format_whatsapp_number(self, phone: str) -> str:
         cleaned = "".join(filter(str.isdigit, phone))
         if cleaned.startswith("521") and len(cleaned) == 13:

@@ -1,6 +1,6 @@
 import pytest
 from fastapi.testclient import TestClient
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from main import app
 from app.api import dependencies
@@ -11,13 +11,14 @@ from tests.mocks import (
     InMemoryMessageRepository,
     MockWhatsAppService,
     MockIntentResolver,
+    MockEmbeddingService,
 )
 
 
 class TestSettings(Settings):
     """Test settings with known values, no .env file needed."""
 
-    model_config = {"env_file": None}
+    model_config = SettingsConfigDict(env_file=None)
 
     PROJECT_NAME: str = "Test Bot"
     API_V1_STR: str = "/api/v1"
@@ -26,6 +27,15 @@ class TestSettings(Settings):
     WHATSAPP_PHONE_NUMBER_ID: str = "123456"
     GEMINI_API_KEY: str = "test_gemini_key"
     DATABASE_URL: str = "sqlite+aiosqlite:///:memory:"
+
+    def __init__(self, **values):
+        super().__init__(**values)
+        # Force these values even if they exist in environment
+        self.WHATSAPP_VERIFY_TOKEN = "test_token"
+        self.WHATSAPP_API_TOKEN = "test_api_token"
+        self.WHATSAPP_PHONE_NUMBER_ID = "123456"
+        self.GEMINI_API_KEY = "test_gemini_key"
+        self.DATABASE_URL = "sqlite+aiosqlite:///:memory:"
 
 
 @pytest.fixture
@@ -54,15 +64,21 @@ def mock_intent_resolver():
 
 
 @pytest.fixture
-def client(test_settings, mock_user_repo, mock_message_repo, mock_whatsapp_service, mock_intent_resolver):
-    from app.core.config import get_settings
+def mock_embedding_service():
+    return MockEmbeddingService()
+
+
+@pytest.fixture
+def client(test_settings, mock_user_repo, mock_message_repo, mock_whatsapp_service, mock_intent_resolver, mock_embedding_service):
+    from app.api.endpoints.whatsapp import get_settings as whatsapp_get_settings
     from app.use_cases.messages import MessageUseCases
 
-    app.dependency_overrides[get_settings] = lambda: test_settings
+    app.dependency_overrides[whatsapp_get_settings] = lambda: test_settings
     app.dependency_overrides[dependencies.get_user_repository] = lambda: mock_user_repo
     app.dependency_overrides[dependencies.get_message_repository] = lambda: mock_message_repo
     app.dependency_overrides[dependencies.get_messaging_service] = lambda: mock_whatsapp_service
     app.dependency_overrides[dependencies.get_intent_resolver] = lambda: mock_intent_resolver
+    app.dependency_overrides[dependencies.get_embedding_service] = lambda: mock_embedding_service
     
     # Mock product and order repos if needed, but for now we need use_cases
     # Since use_cases in the endpoint is a dependency, we MUST override it too
@@ -72,7 +88,8 @@ def client(test_settings, mock_user_repo, mock_message_repo, mock_whatsapp_servi
         messaging_service=mock_whatsapp_service,
         intent_resolver=mock_intent_resolver,
         product_repo=MagicMock(), # we can use MagicMock for these since they are internal to use_cases
-        order_repo=MagicMock()
+        order_repo=MagicMock(),
+        embedding_service=mock_embedding_service
     )
     app.dependency_overrides[dependencies.get_message_use_cases] = lambda: mock_use_cases
 

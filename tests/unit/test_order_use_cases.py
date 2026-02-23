@@ -40,7 +40,7 @@ def make_empty_order(user_id=1):
 
 def make_intent(product_name=None, quantity=1):
     return intent_models.IntentResult(
-        intent="pedido_comida",
+        intent="Order food",
         confidence=0.9,
         entities={"product_name": product_name, "quantity": quantity},
         response_text="",
@@ -130,7 +130,7 @@ async def test_product_name_fuzzy_match_from_entities_string():
     repo.create.return_value = make_empty_order()
     uc = OrderUseCases(repo)
     intent = intent_models.IntentResult(
-        intent="pedido_comida",
+        intent="Order food",
         confidence=0.9,
         entities={"item": "Jugo Verde", "quantity": 1},  # no "product_name" key
         response_text="",

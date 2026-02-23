@@ -54,6 +54,15 @@ class ProductRepository(ABC):
     async def get_by_id(self, product_id: str) -> Optional[Product]:
         pass
 
+    @abstractmethod
+    async def get_by_category(self, category: str) -> List[Product]:
+        pass
+
+    @abstractmethod
+    async def search_semantic(self, embedding: List[float], limit: int = 5, threshold: Optional[float] = None) -> List[Product]:
+        """Search products using vector similarity."""
+        pass
+
 class AiTrainingLogRepository(ABC):
     @abstractmethod
     async def create(self, log: AiTrainingLog) -> AiTrainingLog:

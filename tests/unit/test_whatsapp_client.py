@@ -5,11 +5,59 @@ Argentina 549→54) that caused real bugs in production. These tests are
 purely synchronous — no HTTP calls needed.
 """
 import pytest
+from unittest.mock import AsyncMock, patch
 from app.infrastructure.clients.whatsapp import WhatsAppClient
+from app.domain.models.product import Product
 
 
 def make_client():
     return WhatsAppClient(api_token="fake", phone_number_id="123")
+
+
+@pytest.mark.asyncio
+@patch("app.infrastructure.clients.whatsapp.httpx.AsyncClient")
+async def test_whatsapp_send_product_message(mock_async_client_class):
+    # Setup mock HTTP response
+    from unittest.mock import MagicMock
+    mock_response = AsyncMock()
+    mock_response.status_code = 200
+    mock_response.raise_for_status = MagicMock()
+    
+    # Setup mock HTTP client instance
+    mock_client_instance = AsyncMock()
+    mock_client_instance.post.return_value = mock_response
+    
+    # The context manager (__aenter__ and __aexit__) needs to be properly mocked
+    mock_async_client_class.return_value.__aenter__.return_value = mock_client_instance
+
+    client = make_client()
+    
+    test_product = Product(
+        id="p_test",
+        name="Mock Product",
+        price=120.50,
+        description="A great mock product",
+        image_url="https://mock.com/image.jpg",
+        product_url="https://amazon.com/mock-product"
+    )
+
+    result = await client.send_product_message("5215559001234", test_product)
+
+    assert result is True
+    
+    # Verify the payload
+    mock_client_instance.post.assert_awaited_once()
+    args, kwargs = mock_client_instance.post.call_args
+    payload = kwargs["json"]
+
+    assert payload["messaging_product"] == "whatsapp"
+    assert payload["to"] == "525559001234"  # Format number is applied
+    assert payload["type"] == "image"
+    assert payload["image"]["link"] == "https://mock.com/image.jpg"
+    assert "*Mock Product*" in payload["image"]["caption"]
+    assert "A great mock product" in payload["image"]["caption"]
+    assert "_Precio: $120.50_" in payload["image"]["caption"]
+    assert "https://amazon.com/mock-product" in payload["image"]["caption"]
 
 
 @pytest.mark.parametrize("raw, expected", [
