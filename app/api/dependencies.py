@@ -10,6 +10,7 @@ from app.infrastructure.db.repositories.ai_log import PostgresAiTrainingLogRepos
 from app.infrastructure.clients.whatsapp import WhatsAppClient
 from app.infrastructure.clients.gemini import GeminiIntentResolver, StubIntentResolver
 from app.use_cases.messages import MessageUseCases
+from app.use_cases.products import ProductUseCases
 from app.domain.ports import repositories, services
 
 async def get_user_repository(session: AsyncSession = Depends(get_db)) -> repositories.UserRepository:
@@ -72,5 +73,14 @@ async def get_message_use_cases(
         intent_resolver=intent_resolver,
         product_repo=product_repo,
         order_repo=order_repo,
+        embedding_service=embedding_service,
+    )
+
+async def get_product_use_cases(
+    product_repo=Depends(get_product_repository),
+    embedding_service=Depends(get_embedding_service),
+) -> ProductUseCases:
+    return ProductUseCases(
+        product_repo=product_repo,
         embedding_service=embedding_service,
     )

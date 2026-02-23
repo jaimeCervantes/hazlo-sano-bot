@@ -51,6 +51,14 @@ The original structure was becoming difficult to scale as more models and entiti
 - [x] **Client Testing**: Added comprehensive tests for `WhatsAppClient`'s country-specific phone formatting logic.
 - [x] **Order Logic Verification**: Created `test_order_use_cases.py` to cover all edge cases of the ordering system (fuzzy matching, quantity updates, etc.).
 
+### Phase 8: Semantic Search & Rich Media Integration
+
+- [x] **Vector Database**: Integrated `pgvector` to the PostgreSQL database to store and query product embeddings using cosine similarity.
+- [x] **Rich Multimedia Messaging**: Expanded the `MessagingService` port with a `send_product_message` method and implemented it for WhatsApp to send interactive catalogs (Image + Name + Description + Price + URL).
+- [x] **Embedding Automation**: Created `ProductUseCases` to handle creation and updates of products while automatically generating textual embeddings using the `GeminiEmbeddingService`.
+- [x] **Intelligent Follow-ups**: Updated `MessageUseCases` to parse the AI model's output (confidence + response) and automatically dispatch rich multimedia product cards if the intent suggests a product or if the semantic similarity is above a threshold.
+- [x] **Intent Standardization**: Refactored the internal application state to use strict English labels for all intents (e.g., `Order food`, `See menu`, `Sleep and rest`) per the client specifications.
+
 ## Comparison: Old vs New Structure
 
 | Feature                  | Legacy Structure                          | Clean Architecture                      |

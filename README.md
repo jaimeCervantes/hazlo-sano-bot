@@ -68,6 +68,8 @@
 │ - messaging_service.send_message         │
 │ - repositories.get_by_external_id        │
 │ - AI Intent Resolution                   │
+│ - Semantic Search (pgvector embeddings)  │
+│ - messaging_service.send_product_message │
 └──────────────────────────────────────────┘
               │
               ▼
@@ -87,10 +89,14 @@
 ```
 Usuario: "Quiero un bowl"
 
-→ Intent Router: pedido_comida
+→ Intent Router: Order food
 → Estado: ordering
-→ Backend pregunta cantidad
-→ Usuario responde
+→ Backend responde con AI: "¿Te gustaría agregar un Jugo Verde?"
+→ Semantic Search: Encuentra el "Jugo Verde Detox" (similitud > 0.7)
+→ Backend responde con Rich Media: 
+  [Imagen] *Jugo Verde Detox*
+  Descripción + $65.00
+  👉 Más detalles: http://tienda...
 → Backend confirma dirección
 → Backend confirma pago
 → Backend guarda pedido
@@ -200,7 +206,7 @@ Interactions with the AI are logged in the `ai_training_logs` table. This data i
 
 ```json
 {
-  "intent": "pedido_comida | ver_menu | salud | estado_pedido | humano",
+  "intent": "Order food | See menu | Sleep and rest | Order status | Human",
   "message": "Texto final para el usuario",
   "confidence": 0.0,
   "actions": [
@@ -319,6 +325,16 @@ docker compose --env-file .env.database --env-file .env.backend up -d
 
 # Run migrations, you can open a new terminal and run:
 docker-compose exec backend alembic upgrade head
+
+# Seed the database with products and generate semantic embeddings:
+# (Update scripts/seed_products.py or provide a CSV file with your products)
+
+# Use default hardcoded products:
+docker-compose exec backend python -m scripts.seed_products
+
+# Or upload your products from a CSV file (e.g., from the scripts folder):
+# Check scripts/template_products.csv for the required column format.
+docker-compose exec backend python -m scripts.seed_products --csv scripts/template_products.csv
 ```
 
 ## Testing

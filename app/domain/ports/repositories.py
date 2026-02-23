@@ -59,6 +59,14 @@ class ProductRepository(ABC):
         pass
 
     @abstractmethod
+    async def create(self, product: Product) -> Product:
+        pass
+
+    @abstractmethod
+    async def update(self, product: Product) -> Product:
+        pass
+
+    @abstractmethod
     async def search_semantic(self, embedding: List[float], limit: int = 5, threshold: Optional[float] = None) -> List[Product]:
         """Search products using vector similarity."""
         pass
