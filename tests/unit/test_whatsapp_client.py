@@ -56,7 +56,7 @@ async def test_whatsapp_send_product_message(mock_async_client_class):
     assert payload["image"]["link"] == "https://mock.com/image.jpg"
     assert "*Mock Product*" in payload["image"]["caption"]
     assert "A great mock product" in payload["image"]["caption"]
-    assert "_Precio: $120.50_" in payload["image"]["caption"]
+    assert "*Precio: $120.50*" in payload["image"]["caption"]
     assert "https://amazon.com/mock-product" in payload["image"]["caption"]
 
 
