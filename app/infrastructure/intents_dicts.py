@@ -3,29 +3,7 @@
 # Keywords (Same as before, adapted for Stub)
 # ---------------------------------------------------------------------------
 _INTENT_KEYWORDS: dict[str, list[str]] = {
-    "ver_menu": [
-        "menu", "carta","🥗",
-        "que tienen", "que ofrecen", "que tienes",
-        "que hay", "que venden",
-        "opciones", "platillos", "productos",
-        "que puedo pedir", "ver opciones", "que tienes de comer"
-    ],
-    "pedido_comida": [
-        "🛒", "pedir", "pedido", "ordenar", "orden",
-        "quiero", "quisiera", "me das", "dame",
-        "me pones", "necesito", "agregar",
-        "comprar", "llevar", "para llevar",
-        "bowl", "ensalada", "jugo", "smoothie",
-        "wrap", "snack",
-    ],
-    "estado_pedido": [
-        "📦", "donde esta", "donde va",
-        "ya viene", "cuanto falta",
-        "mi pedido", "mi orden",
-        "rastrear", "rastreo", "tracking",
-        "ya llega", "en camino",
-    ],
-    "salud": [
+    "Health": [
         "💚", "salud", "saludable", "sano",
         "nutricion", "calorias",
         "dieta", "alimentacion",
@@ -36,14 +14,14 @@ _INTENT_KEYWORDS: dict[str, list[str]] = {
         "tip", "tips", "mente", "espiritu",
         "bienestar", "vitaminas", "proteina",
     ],
-    "humano": [
+    "Human": [
         "agente", "humano", "persona",
         "hablar con alguien", "asesor",
         "operador", "ayuda real",
         "no entiendes", "no me entiendes",
         "quiero hablar", "comunicarme",
     ],
-    "saludo": [
+    "Greeting": [
         "hola", "buenos dias",
         "buenas tardes", "buenas noches", "buenas",
         "hey", "que tal", "que onda",

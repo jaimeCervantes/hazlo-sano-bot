@@ -200,6 +200,7 @@ requirements.txt
 - `MUST` keep scenarios business-readable.
 - `MUST` map each scenario to automated tests.
 - `SHOULD` keep implementation detail out of feature files.
+- `SHOULD` activate virtual environment before running tests
 
 Paths:
 
@@ -211,6 +212,7 @@ Paths:
 - `MUST` add or update tests for behavior changes.
 - `SHOULD` write failing tests/spec first.
 - `MUST` keep tests isolated (avoid shared mutable state).
+- `SHOULD` activate virtual environment before running tests
 
 Test layers:
 

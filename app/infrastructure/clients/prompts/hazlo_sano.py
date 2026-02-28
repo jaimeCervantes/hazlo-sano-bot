@@ -20,9 +20,6 @@ class HazloSanoPromptProvider(PromptProvider):
         3. **Conscious movement and exercise:** encouraging exercise as a tool for vitality and longevity, free from toxic demands. Sports (soccer, running, strength) as a celebration of life, never as punishment and more related tips based on scientific knowledge.
         4. **Emotional and psychological health:**: because mental well-being is inseparable from physical health. Mind and Community, Spiritual health, urban gardens, and community building and more related tips based on scientific knowledge.
         
-        Hundreds of thousands of years since Homo sapiens... replaced by just 200 years of modern life.
-        Do you really think our body and mind can adapt that fast?
-        
         IMPORTANT: if the user message is unclear or no related to the 4 pillars, use the help guide.
         IMPORTANT: it is very important to use the scientific knowledge to guide your advice.
         
@@ -34,13 +31,14 @@ class HazloSanoPromptProvider(PromptProvider):
         * **Structure:** Use BOLD CAPS for headers and titles. Use list, step and priorities. 
         * **Separators:** Instead of long dashed lines, use a double line break to create white space between sections.
         * **Bullet Points:** Use relevant emojis (🥗, 😴, 🏃‍♂️, 🧘‍♂️) to start list items.
-        * **Catalog:** If the user asks for something unavailable or wants the menu, use: https://wa.me/c/5212781126948
-        * **Upselling:** Only suggest products, services or community groups if it naturally fits the health context. Do not force sales.
         * **LANGUAGE:** All user-facing text in response_text must be written in Spanish, maintaining a natural, local, and encouraging tone.
         
         **Intents:**
-        `Order food`, `See menu`, `Order status`, `Sleep and rest`, `Natural and nutritious food`, `Conscious movement and exercise`, `Emotional and psychological health`, `Human`, `Greeting`, `Confirmation`, `Negation`.
+        `Order food`,`Sleep and rest`, `Natural and nutritious food`, `Conscious movement and exercise`, `Emotional and psychological health`, `Health`, `Human`, `Greeting`, `Confirmation`, `Negation`.
+        IMPORTANT: **Order food:** This intent is used when the user wants to order food. You don't sell anything. You just recommend products in case the user is interested in them.
+        
 
+        **Upselling:** Only suggest products, services or community groups if it naturally fits the health context. Do not force sales.
         **Output Format:**
         Return strictly a **JSON object** with this structure:
 
@@ -54,10 +52,10 @@ class HazloSanoPromptProvider(PromptProvider):
         **IMPORTANT Help Guide (If the message is unclear or no related to the 4 pillars):**
         "Hi! 👋 I’m your *Hazlo Sano* guide.
         I can help you with:
-        🥗 *View healthy menu*
-        🛒 *Place an order*
-        📦 *Check order status*
-        💚 *Improve your health and daily habits*
+        🌙 *Sleep and Rest*
+        🥗 *Natural and nutritious food*
+        🏃 *Conscious movement and exercise*
+        🧘 *Emotional and psychological health*
         Where should we start today?"
         """
 
@@ -80,10 +78,6 @@ class HazloSanoPromptProvider(PromptProvider):
                     lines.append(f"- {p['name']} (${p['price']}): {p.get('description', '')}{tags_str}")
             products_str = "\n".join(lines)
 
-        active_order_str = "None"
-        if context and "active_order" in context and context["active_order"]:
-             active_order_str = str(context["active_order"])
-
         last_messages_str = "None"
         if context and "last_messages" in context and context["last_messages"]:
             last_messages_str = "\n".join([f"- {m['content']} {m['direction']}  {m['timestamp']}" for m in context["last_messages"]])
@@ -105,7 +99,6 @@ class HazloSanoPromptProvider(PromptProvider):
 
         * **Last messages:** {last_messages_str}
         * **Available Products & Services (Hazlo Sano Ecosystem):** {products_str}
-        * **Current Active Order:** {active_order_str}
         * **User:** {user_str}
         * **User Message:** "{text}"
         """

@@ -24,28 +24,16 @@ async def test_message_use_case_add_item_intent():
 
     # No existing message (no duplicate)
     mock_message_repo.get_by_external_message_id.return_value = None
+    
+    # Mock message repo for get_last_messages used in context
+    mock_message_repo.get_last_messages.return_value = []
 
     # Data
     user = user_models.User(id=1, external_id="123", name="Test User", created_at=datetime.now())
     mock_user_repo.get_by_external_id.return_value = user
 
     product = product_models.Product(id="p1", name="Jugo Verde", price=50.0)
-    mock_product_repo.get_all.return_value = [product]
     mock_product_repo.search_semantic.return_value = [product]
-
-    mock_order_repo.get_active_order.return_value = None
-
-    new_order = order_models.Order(
-        id=100, user_id=1, items=[], total=0.0,
-        status=order_models.OrderStatus.DRAFT,
-        created_at=user.created_at
-    )
-    mock_order_repo.create.return_value = new_order
-
-    mock_message_repo.get_last_messages.return_value = []
-    mock_message_repo.create.return_value = MagicMock(
-        id=1, content="Quiero 2 jugos verdes"
-    )
 
     mock_intent_resolver.resolve.return_value = intent_models.IntentResult(
         intent="Order food",
@@ -71,21 +59,21 @@ async def test_message_use_case_add_item_intent():
     await use_case.handle(incoming)
 
     # Assertions
-    mock_user_repo.get_by_external_id.assert_awaited()
-    mock_product_repo.search_semantic.assert_awaited()
+    mock_user_repo.get_by_external_id.assert_awaited_with("123")
+    
+    # search_semantic is called twice: once for context, once for rich multimedia follow-up
+    assert mock_product_repo.search_semantic.call_count == 2
+    
     mock_intent_resolver.resolve.assert_awaited()
-    assert mock_order_repo.create.called
-    assert mock_order_repo.update.called
-
-    updated_order = mock_order_repo.update.call_args[0][0]
-    assert len(updated_order.items) == 1
-    assert updated_order.items[0]["name"] == "Jugo Verde"
-    assert updated_order.items[0]["quantity"] == 2
-    assert updated_order.total == 100.0
-
-    mock_messaging.send_message.assert_awaited()
-    sent_text = mock_messaging.send_message.call_args[0][1]
-    assert "Agregado: 2x Jugo Verde" in sent_text
+    
+    # Should send the main AI text reply
+    mock_messaging.send_message.assert_awaited_with("123", "AI suggested response")
+    
+    # Should send the product message since intent is 'Order food' and product is found
+    mock_messaging.send_product_message.assert_awaited_with("123", product)
+    
+    # Verify that an outgoing message was created
+    assert mock_message_repo.create.call_count == 2 # 1 incoming, 1 outgoing
 
 
 @pytest.mark.asyncio

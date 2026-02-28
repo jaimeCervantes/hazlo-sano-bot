@@ -11,7 +11,6 @@ from app.use_cases.orders import OrderUseCases
 
 logger = logging.getLogger(__name__)
 
-
 class MessageUseCases:
     def __init__(
         self,
@@ -58,20 +57,16 @@ class MessageUseCases:
                 external_message_id=msg.external_message_id,
             )
             saved_message = await self.message_repo.create(incoming_message)
-
-            # ── Build context for AI with Semantic Search ───────────────────
-            active_order = await self.order_repo.get_active_order(user.id)
             
             # Generate embedding for the user's message to find relevant products/services
             query_embedding = await self.embedding_service.generate_embedding(msg.text)
             
-            # Retrieve top 10 most relevant products/services
-            products = await self.product_repo.search_semantic(query_embedding, limit=5)
+            # Retrieve top 3 most relevant products/services
+            products = await self.product_repo.search_semantic(query_embedding, limit=3, threshold=0.4)
             
             context = {
                 "user": {"name": user.name, "external_id": user.external_id},
                 "user_id": user.id,
-                "active_order": active_order.model_dump() if active_order else None,
                 "products": [p.model_dump() for p in products],
                 "last_messages": [m.model_dump() for m in await self.message_repo.get_last_messages(user.id, 5)],
             }
@@ -89,10 +84,6 @@ class MessageUseCases:
                         "No estoy seguro de qué quieres pedir. "
                         "¿Podrías ser más específico? (e.g. 'Quiero un Jugo Verde')"
                     )
-                else:
-                    response_text = await self.order_use_cases.handle_order_intent(
-                        user, intent_result, products, active_order
-                    )
 
             # ── Send main text reply ─────────────────────────────────────────
             await self.messaging_service.send_message(msg.sender_id, response_text)
@@ -106,16 +97,16 @@ class MessageUseCases:
             rich_query_embedding = await self.embedding_service.generate_embedding(search_query)
             
             # Threshold of 0.3 means we want a high cosine similarity (> 0.7)
-            # Limit to top 2 results to avoid spamming the user
-            recommended_products = await self.product_repo.search_semantic(rich_query_embedding, limit=2, threshold=0.3)
+            # Limit to top 3 results to avoid spamming the user
+            recommended_products = await self.product_repo.search_semantic(rich_query_embedding, limit=3, threshold=0.4)
 
             # Check if intent is product/service related OR high confidence matches exist
             product_related_intents = [
-                "Order food", "See menu", "Natural and nutritious food",
+                "Order food", "Sleep and rest", "Natural and nutritious food",
                 "Conscious movement and exercise", "Emotional and psychological health"
             ]
             
-            if recommended_products and (intent_result.intent in product_related_intents or intent_result.confidence > 0.6):
+            if recommended_products and (intent_result.intent in product_related_intents or intent_result.confidence > 0.5):
                 logger.info("Found %d relevant products within threshold, sending rich media messages.", len(recommended_products))
                 for prod in recommended_products:
                     await self.messaging_service.send_product_message(msg.sender_id, prod)

@@ -23,11 +23,21 @@ class WhatsAppPayloadParser:
             message_data = value["messages"][0]
             contact = value["contacts"][0]
 
+            text = ""
+            if "text" in message_data:
+                text = message_data["text"]["body"]
+            elif "interactive" in message_data:
+                interactive = message_data["interactive"]
+                if interactive.get("type") == "button_reply":
+                    text = interactive["button_reply"]["title"]
+                elif interactive.get("type") == "list_reply":
+                    text = interactive["list_reply"]["title"]
+
             return IncomingMessage(
                 channel=MessageChannel.WHATSAPP,
                 sender_id=contact["wa_id"],          # phone number
                 sender_name=contact["profile"]["name"],
-                text=message_data["text"]["body"],
+                text=text,
                 external_message_id=message_data["id"],
             )
         except (KeyError, IndexError):

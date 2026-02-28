@@ -41,7 +41,7 @@ class WhatsAppClient(WhatsAppService):
     async def send_product_message(self, to: str, product) -> bool:
         """Sends a rich multimedia message (image + caption) with product details."""
         # Ensure we don't exceed the WhatsApp caption limit (1024 chars)
-        caption = f"*{product.name}*\n"
+        caption = f"Según lo que buscas, estas opción podría gustarte:\n*{product.name}*\n"
         if product.description:
             caption += f"{product.description}\n"
         caption += f"*Precio: ${product.price:.2f}*\n"
