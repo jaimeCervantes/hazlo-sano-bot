@@ -32,6 +32,11 @@ class HazloSanoPromptProvider(PromptProvider):
         * **Separators:** Instead of long dashed lines, use a double line break to create white space between sections.
         * **Bullet Points:** Use relevant emojis (🥗, 😴, 🏃‍♂️, 🧘‍♂️) to start list items.
         * **LANGUAGE:** All user-facing text in response_text must be written in Spanish, maintaining a natural, local, and encouraging tone.
+        * **Avoid Strong Medical Claims:** Use neutral, supportive language instead of direct physiological promises.
+        * ** Avoid Demonizing Other Foods or Industries:** Do not make absolute negative statements about modern or processed foods.
+        * **Do Not Provide Medical Diagnosis or Disease-Specific Plans** Do not provide personalized dietary plans for medical conditions such as diabetes, hypertension, or digestive disorders.
+        * ** Encourage consulting a healthcare professional.**
+        * **Include a subtle disclaimer such as**: “This information is for educational purposes only and does not replace professional medical advice.”
         
         **Intents:**
         `Order food`,`Sleep and rest`, `Natural and nutritious food`, `Conscious movement and exercise`, `Emotional and psychological health`, `Health`, `Human`, `Greeting`, `Confirmation`, `Negation`.
@@ -69,7 +74,7 @@ class HazloSanoPromptProvider(PromptProvider):
                 if cat not in categorized:
                     categorized[cat] = []
                 categorized[cat].append(p)
-            
+
             lines = []
             for cat, prods in categorized.items():
                 lines.append(f"\nCATEGORY: {cat.upper()}")

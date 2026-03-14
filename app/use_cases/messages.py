@@ -34,6 +34,8 @@ class MessageUseCases:
     async def handle(self, msg: IncomingMessage) -> None:
         """Process a channel-agnostic IncomingMessage."""
         try:
+            await self.messaging_service.send_typing_indicator(msg.external_message_id)
+
             # ── Deduplication ────────────────────────────────────────────────
             existing = await self.message_repo.get_by_external_message_id(msg.external_message_id)
             if existing:
@@ -57,18 +59,20 @@ class MessageUseCases:
                 external_message_id=msg.external_message_id,
             )
             saved_message = await self.message_repo.create(incoming_message)
-            
+
             # Generate embedding for the user's message to find relevant products/services
-            query_embedding = await self.embedding_service.generate_embedding(msg.text)
-            
+            # query_embedding = await self.embedding_service.generate_embedding(msg.text)
+
             # Retrieve top 3 most relevant products/services
-            products = await self.product_repo.search_semantic(query_embedding, limit=3, threshold=0.4)
+            # products = await self.product_repo.search_semantic(query_embedding, limit=3, threshold=0.4)
             
+            last_messages = await self.message_repo.get_last_messages(user.id, 5)
+
             context = {
                 "user": {"name": user.name, "external_id": user.external_id},
                 "user_id": user.id,
-                "products": [p.model_dump() for p in products],
-                "last_messages": [m.model_dump() for m in await self.message_repo.get_last_messages(user.id, 5)],
+                # "products": [p.model_dump() for p in products],
+                "last_messages": [m.model_dump() for m in last_messages],
             }
 
             # ── Resolve intent ───────────────────────────────────────────────
@@ -87,31 +91,32 @@ class MessageUseCases:
 
             # ── Send main text reply ─────────────────────────────────────────
             await self.messaging_service.send_message(msg.sender_id, response_text)
-
-            # ── Semantic Search & Rich Multimedia Follow-up ──────────────────
-            # Always perform semantic search to see if the interaction relates to products/services.
-            # Use intent, confidence, and AI response to find matching products.
-            search_query = f"User intent: {intent_result.intent} (confidence: {intent_result.confidence}). AI Response: {response_text}"
-            logger.info("Performing rich semantic search: %s", search_query)
             
-            rich_query_embedding = await self.embedding_service.generate_embedding(search_query)
-            
-            # Threshold of 0.3 means we want a high cosine similarity (> 0.7)
-            # Limit to top 3 results to avoid spamming the user
-            recommended_products = await self.product_repo.search_semantic(rich_query_embedding, limit=3, threshold=0.4)
-
             # Check if intent is product/service related OR high confidence matches exist
             product_related_intents = [
                 "Order food", "Sleep and rest", "Natural and nutritious food",
                 "Conscious movement and exercise", "Emotional and psychological health"
             ]
-            
-            if recommended_products and (intent_result.intent in product_related_intents or intent_result.confidence > 0.5):
-                logger.info("Found %d relevant products within threshold, sending rich media messages.", len(recommended_products))
-                for prod in recommended_products:
-                    await self.messaging_service.send_product_message(msg.sender_id, prod)
-            else:
-                logger.info("No relevant products found within the threshold limit.")
+        
+            if len(last_messages) > 1 and intent_result.intent in product_related_intents and intent_result.confidence > 0.5:
+                # ── Semantic Search & Rich Multimedia Follow-up ──────────────────
+                # Always perform semantic search to see if the interaction relates to products/services.
+                # Use intent, confidence, and AI response to find matching products.
+                search_query = f"User message: {msg.text}. User intent: {intent_result.intent} (confidence: {intent_result.confidence}). AI Response: {response_text}"
+                logger.info("Performing rich semantic search: %s", search_query)
+
+                rich_query_embedding = await self.embedding_service.generate_embedding(search_query)
+
+                # Threshold of 0.3 means we want a high cosine similarity (> 0.7), we are using 0.4 to be a bit more flexible in matching products/services that may not be an exact match but still relevant to the user's intent and the AI's response.
+                # Limit to top 3 results to avoid spamming the user
+                recommended_products = await self.product_repo.search_semantic(rich_query_embedding, limit=3, threshold=0.4)
+
+                if recommended_products and len(recommended_products) > 0:
+                    logger.info("Found %d relevant products within threshold, sending rich media messages.", len(recommended_products))
+                    for prod in recommended_products:
+                        await self.messaging_service.send_product_message(msg.sender_id, prod)
+                else:
+                    logger.info("No relevant products found within the threshold limit.")
 
             # ── Persist outgoing message ─────────────────────────────────────
             outgoing_message = message_models.MessageBase(

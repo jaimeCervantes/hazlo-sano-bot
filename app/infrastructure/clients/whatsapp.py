@@ -38,6 +38,33 @@ class WhatsAppClient(WhatsAppService):
                 logger.error(traceback.format_exc())
                 return False
 
+    
+    async def send_typing_indicator(self, message_id: str) -> bool:
+        data = {
+            "messaging_product": "whatsapp",
+            "status": "read",
+            "message_id": message_id,
+            "typing_indicator": {
+                "type": "text"
+            }
+        }
+     
+        async with httpx.AsyncClient() as client:
+            try:
+                response = await client.post(self.api_url, headers=self.headers, json=data)
+                logger.debug("WhatsApp API typing indicator response [%s]: %s", response.status_code, response.text)
+                response.raise_for_status()
+                return True
+            except httpx.HTTPError as e:
+                logger.error("Error sending WhatsApp typing indicator: %s", e)
+                try:
+                    logger.error("Response body: %s", response.text)
+                except:
+                    pass
+                logger.error(traceback.format_exc())
+                return False
+
+
     async def send_product_message(self, to: str, product) -> bool:
         """Sends a rich multimedia message (image + caption) with product details."""
         # Ensure we don't exceed the WhatsApp caption limit (1024 chars)
