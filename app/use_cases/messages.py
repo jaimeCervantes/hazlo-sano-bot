@@ -34,7 +34,7 @@ class MessageUseCases:
     async def handle(self, msg: IncomingMessage) -> None:
         """Process a channel-agnostic IncomingMessage."""
         try:
-            await self.messaging_service.send_typing_indicator(msg.sender_id, msg.external_message_id)
+            await self.messaging_service.start_typing_indicator(msg.sender_id, msg.external_message_id)
 
             # ── Deduplication ────────────────────────────────────────────────
             existing = await self.message_repo.get_by_external_message_id(msg.external_message_id)
@@ -130,3 +130,5 @@ class MessageUseCases:
 
         except Exception as e:
             logger.exception("Unexpected error processing message: %s", e)
+        finally:
+            await self.messaging_service.stop_typing_indicator(msg.sender_id, msg.external_message_id)

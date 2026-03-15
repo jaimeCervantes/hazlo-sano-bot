@@ -13,12 +13,22 @@ class MessagingService(ABC):
         pass
 
     @abstractmethod
-    async def send_typing_indicator(self, to: str, message_id: Optional[str] = None) -> bool:
-        """Sends a typing indicator to the user.
+    async def start_typing_indicator(self, to: str, message_id: Optional[str] = None) -> None:
+        """Starts showing a typing indicator to the user.
         
         Args:
-            to: The recipient ID (phone number for WA, chat_id for Telegram/FB).
-            message_id: Optional platform-specific message ID (required by WhatsApp).
+            to: The recipient ID.
+            message_id: Optional platform-specific message ID.
+        """
+        pass
+
+    @abstractmethod
+    async def stop_typing_indicator(self, to: str, message_id: Optional[str] = None) -> None:
+        """Stops showing the typing indicator to the user.
+        
+        Args:
+            to: The recipient ID.
+            message_id: Optional platform-specific message ID.
         """
         pass
 

@@ -82,9 +82,11 @@ class MockWhatsAppService(service_ports.MessagingService):
         self.sent_products.append({"to": to, "product": product})
         return True
 
-    async def send_typing_indicator(self, to: str, message_id: Optional[str] = None) -> bool:
-        print(f"Mock send_typing_indicator called with to: {to}, message_id: {message_id}")
-        return True
+    async def start_typing_indicator(self, to: str, message_id: Optional[str] = None) -> None:
+        print(f"Mock start_typing_indicator called with to: {to}, message_id: {message_id}")
+
+    async def stop_typing_indicator(self, to: str, message_id: Optional[str] = None) -> None:
+        print(f"Mock stop_typing_indicator called with to: {to}, message_id: {message_id}")
 
 
 class MockIntentResolver(service_ports.IntentResolver):

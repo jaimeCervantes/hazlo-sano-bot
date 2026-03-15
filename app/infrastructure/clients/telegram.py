@@ -1,9 +1,10 @@
 """Telegram client for sending messages.
 """
+import asyncio
 import logging
 import httpx
 import traceback
-from typing import Any, Optional
+from typing import Any, Optional, Dict
 from app.domain.ports.services import MessagingService
 
 logger = logging.getLogger(__name__)
@@ -14,6 +15,7 @@ class TelegramClient(MessagingService):
         self.headers = {
             "Content-Type": "application/json",
         }
+        self._typing_tasks: Dict[str, asyncio.Task] = {}
 
     def _escape_markdown_v2(self, text: str) -> str:
         """Escapes special characters for Telegram MarkdownV2.
@@ -52,7 +54,8 @@ class TelegramClient(MessagingService):
                 logger.error(traceback.format_exc())
                 return False
 
-    async def send_typing_indicator(self, to: str, message_id: Optional[str] = None) -> bool:
+    async def _send_typing_indicator(self, to: str) -> bool:
+        """One-off call to Telegram sendChatAction 'typing'."""
         data = {
             "chat_id": to,
             "action": "typing"
@@ -62,11 +65,41 @@ class TelegramClient(MessagingService):
             try:
                 response = await client.post(f"{self.api_url}/sendChatAction", json=data)
                 logger.debug("Telegram API typing indicator response [%s]: %s", response.status_code, response.text)
-                response.raise_for_status()
-                return True
+                # No raise_for_status here to avoid crashing the background loop on a single transient error
+                return response.status_code == 200
             except httpx.HTTPError as e:
                 logger.error("Error sending Telegram typing indicator: %s", e)
                 return False
+
+    async def _keep_typing_alive(self, to: str):
+        """Loop that sends typing action every 4 seconds."""
+        try:
+            while True:
+                await self._send_typing_indicator(to)
+                await asyncio.sleep(4)
+        except asyncio.CancelledError:
+            # Expected when stop_typing_indicator is called
+            pass
+
+    async def start_typing_indicator(self, to: str, message_id: Optional[str] = None) -> None:
+        """Starts a background loop to keep the typing indicator alive."""
+        if to in self._typing_tasks:
+            # Task already running for this user/chat
+            return
+
+        # Start background task
+        task = asyncio.create_task(self._keep_typing_alive(to))
+        self._typing_tasks[to] = task
+
+    async def stop_typing_indicator(self, to: str, message_id: Optional[str] = None) -> None:
+        """Cancels the background typing refresh task."""
+        task = self._typing_tasks.pop(to, None)
+        if task:
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
 
     async def send_product_message(self, to: str, product: Any) -> bool:
         """Sends a rich multimedia message with product details for Telegram."""

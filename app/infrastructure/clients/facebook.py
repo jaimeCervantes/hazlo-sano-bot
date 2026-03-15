@@ -44,7 +44,7 @@ class FacebookClient(MessagingService):
                 logger.error(traceback.format_exc())
                 return False
 
-    async def send_typing_indicator(self, to: str, message_id: Optional[str] = None) -> bool:
+    async def start_typing_indicator(self, to: str, message_id: Optional[str] = None) -> None:
         # Facebook uses sender_action for typing indicators
         data = {
             "recipient": {"id": to},
@@ -55,16 +55,21 @@ class FacebookClient(MessagingService):
             try:
                 response = await client.post(self.api_url, headers=self.headers, json=data)
                 logger.debug("Facebook API typing indicator response [%s]: %s", response.status_code, response.text)
-                response.raise_for_status()
-                return True
             except httpx.HTTPError as e:
-                logger.error("Error sending Facebook typing indicator: %s", e)
-                try:
-                    logger.error("Response body: %s", response.text)
-                except Exception:
-                    pass
-                logger.error(traceback.format_exc())
-                return False
+                logger.error("Error sending Facebook typing_on: %s", e)
+
+    async def stop_typing_indicator(self, to: str, message_id: Optional[str] = None) -> None:
+        data = {
+            "recipient": {"id": to},
+            "sender_action": "typing_off"
+        }
+     
+        async with httpx.AsyncClient() as client:
+            try:
+                response = await client.post(self.api_url, headers=self.headers, json=data)
+                logger.debug("Facebook API typing indicator response [%s]: %s", response.status_code, response.text)
+            except httpx.HTTPError as e:
+                logger.error("Error sending Facebook typing_off: %s", e)
 
     async def send_product_message(self, to: str, product) -> bool:
         """Sends a rich multimedia message with product details for Facebook."""

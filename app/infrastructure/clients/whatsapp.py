@@ -40,7 +40,11 @@ class WhatsAppClient(WhatsAppService):
                 return False
 
     
-    async def send_typing_indicator(self, to: str, message_id: Optional[str] = None) -> bool:
+    async def start_typing_indicator(self, to: str, message_id: Optional[str] = None) -> None:
+        if not message_id:
+            logger.warning("WhatsApp start_typing_indicator requires a message_id to mark as read.")
+            return
+
         data = {
             "messaging_product": "whatsapp",
             "status": "read",
@@ -54,16 +58,12 @@ class WhatsAppClient(WhatsAppService):
             try:
                 response = await client.post(self.api_url, headers=self.headers, json=data)
                 logger.debug("WhatsApp API typing indicator response [%s]: %s", response.status_code, response.text)
-                response.raise_for_status()
-                return True
             except httpx.HTTPError as e:
                 logger.error("Error sending WhatsApp typing indicator: %s", e)
-                try:
-                    logger.error("Response body: %s", response.text)
-                except:
-                    pass
-                logger.error(traceback.format_exc())
-                return False
+
+    async def stop_typing_indicator(self, to: str, message_id: Optional[str] = None) -> None:
+        """No-op for WhatsApp as it doesn't have a specific 'stop typing' action."""
+        pass
 
 
     async def send_product_message(self, to: str, product) -> bool:
