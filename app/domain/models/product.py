@@ -1,8 +1,8 @@
+import uuid
 from typing import Optional, List, Dict, Any
 from pydantic import BaseModel, Field
 
 class ProductBase(BaseModel):
-    id: str  # retailer_id or unique identifier
     name: str
     price: float
     is_available: bool = True
@@ -16,4 +16,4 @@ class ProductBase(BaseModel):
     embedding: Optional[List[float]] = None  # Semantic representation (e.g., from Gemini)
 
 class Product(ProductBase):
-    pass
+    id: uuid.UUID

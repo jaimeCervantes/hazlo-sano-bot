@@ -8,6 +8,7 @@ Covers behaviour that isn't exercised by the broader BDD tests:
 - Outgoing message is always persisted
 - messaging_service receives the reply
 """
+import uuid
 import pytest
 from datetime import datetime
 from unittest.mock import AsyncMock, MagicMock
@@ -30,12 +31,15 @@ def make_incoming(text="Hola", external_id="msg-001", sender_id="52155500001"):
     )
 
 
+TEST_USER_ID = uuid.uuid4()
+TEST_MSG_ID = uuid.uuid4()
+
 def make_user(external_id="52155500001"):
-    return user_models.User(id=1, external_id=external_id, name="Test User", created_at=datetime.now())
+    return user_models.User(id=TEST_USER_ID, external_id=external_id, name="Test User", created_at=datetime.now())
 
 
 def make_saved_message(content="Hola"):
-    return MagicMock(id=1, content=content)
+    return MagicMock(id=TEST_MSG_ID, content=content)
 
 
 def build_use_case(

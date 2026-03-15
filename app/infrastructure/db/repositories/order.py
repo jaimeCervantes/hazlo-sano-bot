@@ -1,3 +1,4 @@
+import uuid
 from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update
@@ -29,7 +30,7 @@ class PostgresOrderRepository(repositories.OrderRepository):
             created_at=db_order.created_at
         )
 
-    async def get_active_order(self, user_id: int) -> Optional[domain_models.Order]:
+    async def get_active_order(self, user_id: uuid.UUID) -> Optional[domain_models.Order]:
         stmt = select(db_models.Order).where(
             db_models.Order.user_id == user_id,
             db_models.Order.status == domain_models.OrderStatus.DRAFT

@@ -7,6 +7,7 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from alembic import context
+import geoalchemy2  # noqa: F401
 
 from app.core.config import get_settings
 from app.infrastructure.db.models import Base

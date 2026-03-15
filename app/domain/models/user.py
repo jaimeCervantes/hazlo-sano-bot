@@ -1,3 +1,4 @@
+import uuid
 from typing import Optional
 from pydantic import BaseModel
 from datetime import datetime
@@ -7,5 +8,5 @@ class UserBase(BaseModel):
     name: Optional[str] = None
 
 class User(UserBase):
-    id: int
+    id: uuid.UUID
     created_at: datetime

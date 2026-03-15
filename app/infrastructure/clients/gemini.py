@@ -56,7 +56,7 @@ class GeminiIntentResolver(IntentResolver):
             if self.ai_training_log_repo:
                 user_id = context.get("user_id") if context else None
                 log_entry = AiTrainingLog(
-                    id=str(uuid.uuid4()),
+                    id=uuid.uuid4(),
                     user_id=user_id,
                     user_query=text,
                     prompt_used=prompt,

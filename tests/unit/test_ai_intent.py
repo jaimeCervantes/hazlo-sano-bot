@@ -1,3 +1,4 @@
+import uuid
 import pytest
 from datetime import datetime
 from unittest.mock import AsyncMock, MagicMock
@@ -28,16 +29,17 @@ async def test_message_use_case_add_item_intent():
     
     # Mock message repo for get_last_messages used in context
     # Needs at least 2 messages for the rich follow-up condition (> 1)
+    test_user_id = uuid.uuid4()
     mock_message_repo.get_last_messages.return_value = [
-        message_models.Message(id=1, user_id=1, type="text", content="msg 1", direction="incoming", channel="whatsapp", timestamp=datetime.now()),
-        message_models.Message(id=2, user_id=1, type="text", content="msg 2", direction="outgoing", channel="whatsapp", timestamp=datetime.now())
+        message_models.Message(id=uuid.uuid4(), user_id=test_user_id, type="text", content="msg 1", direction="incoming", channel="whatsapp", timestamp=datetime.now()),
+        message_models.Message(id=uuid.uuid4(), user_id=test_user_id, type="text", content="msg 2", direction="outgoing", channel="whatsapp", timestamp=datetime.now())
     ]
 
     # Data
-    user = user_models.User(id=1, external_id="123", name="Test User", created_at=datetime.now())
+    user = user_models.User(id=test_user_id, external_id="123", name="Test User", created_at=datetime.now())
     mock_user_repo.get_by_external_id.return_value = user
 
-    product = product_models.Product(id="p1", name="Jugo Verde", price=50.0)
+    product = product_models.Product(id=uuid.uuid4(), name="Jugo Verde", price=50.0)
     mock_product_repo.search_semantic.return_value = [product]
 
     mock_intent_resolver.resolve.return_value = intent_models.IntentResult(

@@ -1,4 +1,5 @@
 import asyncio
+import uuid
 import pytest
 from unittest.mock import AsyncMock, patch, MagicMock
 from app.infrastructure.clients.telegram import TelegramClient
@@ -39,7 +40,7 @@ async def test_telegram_send_product_message_escapes_content(mock_async_client_c
 
     client = make_client()
     product = Product(
-        id="p1",
+        id=uuid.uuid4(),
         name="Special Product!", # Has ! which must be escaped
         price=99.99,
         description="Great. Amazing-Deal", # Has . and - which must be escaped

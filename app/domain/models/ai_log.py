@@ -1,10 +1,11 @@
+import uuid
 from typing import Optional, Dict, Any
 from pydantic import BaseModel
 from datetime import datetime
 
 class AiTrainingLog(BaseModel):
-    id: str # UUID string
-    user_id: Optional[int] = None
+    id: uuid.UUID
+    user_id: Optional[uuid.UUID] = None
     user_query: str
     prompt_used: str
     model_name: str

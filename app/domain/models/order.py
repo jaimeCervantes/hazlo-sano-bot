@@ -1,3 +1,4 @@
+import uuid
 from enum import Enum
 from typing import List, Dict, Any
 from pydantic import BaseModel
@@ -13,11 +14,11 @@ class OrderStatus(str, Enum):
     PREPARING = "preparing"
 
 class OrderBase(BaseModel):
-    user_id: int
+    user_id: uuid.UUID
     items: List[Dict[str, Any]] = []
     total: float = 0.0
     status: OrderStatus = OrderStatus.DRAFT
 
 class Order(OrderBase):
-    id: int
+    id: uuid.UUID
     created_at: datetime

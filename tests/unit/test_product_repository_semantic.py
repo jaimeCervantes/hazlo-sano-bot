@@ -1,3 +1,4 @@
+import uuid
 import pytest
 from unittest.mock import MagicMock, AsyncMock
 from app.infrastructure.db.repositories.product import PostgresProductRepository
@@ -10,9 +11,11 @@ async def test_search_semantic_calls_database_with_correct_ordering():
     mock_session = AsyncMock()
     mock_result = MagicMock()
     
+    test_product_id = uuid.uuid4()
+    
     # Create a mock DB product
     db_product = Product(
-        id="p1", 
+        id=test_product_id, 
         name="Test Product", 
         price=10.0, 
         is_available=True,

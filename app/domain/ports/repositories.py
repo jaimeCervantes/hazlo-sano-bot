@@ -1,3 +1,4 @@
+import uuid
 from abc import ABC, abstractmethod
 from typing import Optional, List, Dict, Any
 from app.domain.models.user import User, UserBase
@@ -21,7 +22,7 @@ class MessageRepository(ABC):
         pass
     
     @abstractmethod
-    async def get_by_id(self, message_id: int) -> Optional[Message]:
+    async def get_by_id(self, message_id: uuid.UUID) -> Optional[Message]:
         pass
 
     @abstractmethod
@@ -29,7 +30,7 @@ class MessageRepository(ABC):
         pass
     
     @abstractmethod
-    async def get_last_messages(self, user_id: int, limit: int = 5) -> List[Message]:
+    async def get_last_messages(self, user_id: uuid.UUID, limit: int = 5) -> List[Message]:
         pass
 
 class OrderRepository(ABC):
@@ -38,7 +39,7 @@ class OrderRepository(ABC):
         pass
 
     @abstractmethod
-    async def get_active_order(self, user_id: int) -> Optional[Order]:
+    async def get_active_order(self, user_id: uuid.UUID) -> Optional[Order]:
         pass
     
     @abstractmethod
@@ -51,7 +52,7 @@ class ProductRepository(ABC):
         pass
     
     @abstractmethod
-    async def get_by_id(self, product_id: str) -> Optional[Product]:
+    async def get_by_id(self, product_id: uuid.UUID) -> Optional[Product]:
         pass
 
     @abstractmethod

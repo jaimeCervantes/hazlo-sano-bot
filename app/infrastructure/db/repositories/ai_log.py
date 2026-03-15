@@ -1,6 +1,5 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import update
-import uuid
 from app.domain.ports import repositories
 from app.domain.models import ai_log as domain_models
 from app.infrastructure.db.models import ai_log as db_models
@@ -11,7 +10,7 @@ class PostgresAiTrainingLogRepository(repositories.AiTrainingLogRepository):
 
     async def create(self, log: domain_models.AiTrainingLog) -> domain_models.AiTrainingLog:
         db_log = db_models.AiTrainingLog(
-            id=uuid.UUID(log.id) if isinstance(log.id, str) else log.id,
+            id=log.id,
             user_id=log.user_id,
             user_query=log.user_query,
             prompt_used=log.prompt_used,
@@ -30,7 +29,7 @@ class PostgresAiTrainingLogRepository(repositories.AiTrainingLogRepository):
         await self.session.refresh(db_log)
         
         return domain_models.AiTrainingLog(
-            id=str(db_log.id),
+            id=db_log.id,
             user_id=db_log.user_id,
             user_query=db_log.user_query,
             prompt_used=db_log.prompt_used,
@@ -46,7 +45,7 @@ class PostgresAiTrainingLogRepository(repositories.AiTrainingLogRepository):
         )
 
     async def update(self, log: domain_models.AiTrainingLog) -> domain_models.AiTrainingLog:
-        stmt = update(db_models.AiTrainingLog).where(db_models.AiTrainingLog.id == uuid.UUID(log.id)).values(
+        stmt = update(db_models.AiTrainingLog).where(db_models.AiTrainingLog.id == log.id).values(
             corrected_response=log.corrected_response,
             is_reviewed=log.is_reviewed,
             is_good=log.is_good
@@ -58,7 +57,7 @@ class PostgresAiTrainingLogRepository(repositories.AiTrainingLogRepository):
         await self.session.commit()
         
         return domain_models.AiTrainingLog(
-            id=str(db_log.id),
+            id=db_log.id,
             user_id=db_log.user_id,
             user_query=db_log.user_query,
             prompt_used=db_log.prompt_used,

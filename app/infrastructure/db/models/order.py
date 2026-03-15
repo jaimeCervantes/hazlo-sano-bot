@@ -1,4 +1,6 @@
-from sqlalchemy import DateTime, ForeignKey, Float, Enum as SAEnum, JSON
+import uuid
+from sqlalchemy import DateTime, ForeignKey, Float, Enum as SAEnum, JSON, text
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 from datetime import datetime
@@ -8,8 +10,8 @@ from .base import Base
 class Order(Base):
     __tablename__ = "orders"
     
-    id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
     items: Mapped[dict] = mapped_column(JSON) # Storing list of items as JSON
     total: Mapped[float] = mapped_column(Float)
     status: Mapped[OrderStatus] = mapped_column(SAEnum(OrderStatus), default=OrderStatus.PENDING)

@@ -1,16 +1,17 @@
-from sqlalchemy import String, DateTime, ForeignKey, JSON, Boolean, Integer, Text, UUID
+import uuid
+from sqlalchemy import String, DateTime, ForeignKey, JSON, Boolean, Integer, Text, text
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql import func
 from datetime import datetime
-import uuid
 from typing import Optional
 from .base import Base
 
 class AiTrainingLog(Base):
     __tablename__ = "ai_training_logs"
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    user_id: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id"), nullable=True)
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    user_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)
     user_query: Mapped[str] = mapped_column(Text)
     prompt_used: Mapped[str] = mapped_column(Text)
     model_name: Mapped[str] = mapped_column(String)

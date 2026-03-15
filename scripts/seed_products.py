@@ -10,6 +10,7 @@ import logging
 import csv
 import argparse
 import os
+import uuid
 from typing import List
 from app.core.config import get_settings
 from app.infrastructure.database import AsyncSessionLocal
@@ -23,7 +24,7 @@ logger = logging.getLogger(__name__)
 
 INITIAL_PRODUCTS = [
     Product(
-        id="hazlo_sano_1",
+        id=uuid.uuid5(uuid.NAMESPACE_DNS, "hazlo_sano_1"),
         name="Super Bowl 18 ingredientes",
         price=80.00,
         description="""Proteína vegetal, ligero y súper nutritivo.
@@ -42,7 +43,7 @@ Aderezos artesanales/caseros:
         tags=["vegetales", "frutos secos", "fruta", "fresa", "uva", "arroz", "frijol"]
     ),
     Product(
-        id="hazlo_sano_2",
+        id=uuid.uuid5(uuid.NAMESPACE_DNS, "hazlo_sano_2"),
         name="Pechuga asada",
         price=105.00,
         description="""Proteína magra para recuperación muscular y Grasas Buenas
@@ -79,16 +80,19 @@ def parse_csv(file_path: str) -> List[Product]:
             try:
                 price = float(row.get('price', 0.0))
             except ValueError:
-                logger.warning(f"Invalid price for product {row.get('id', 'unknown')}, defaulting to 0.0")
+                logger.warning(f"Invalid price for product {row.get('name', 'unknown')}, defaulting to 0.0")
                 price = 0.0
 
             # Required fields guard
-            if not row.get('id') or not row.get('name'):
-                logger.warning(f"Skipping row missing 'id' or 'name': {row}")
+            if not row.get('name'):
+                logger.warning(f"Skipping row missing 'name': {row}")
                 continue
 
+            # Generate a deterministic UUID from the row name for idempotent seeding
+            product_id = uuid.uuid5(uuid.NAMESPACE_DNS, row['name'])
+
             product = Product(
-                id=row.get('id'),
+                id=product_id,
                 name=row.get('name'),
                 price=price,
                 description=row.get('description') or None,

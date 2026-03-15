@@ -1,3 +1,4 @@
+import uuid
 from enum import Enum
 from typing import Optional, Dict, Any
 from pydantic import BaseModel
@@ -24,7 +25,7 @@ class MessageType(str, Enum):
 
 
 class MessageBase(BaseModel):
-    user_id: int
+    user_id: uuid.UUID
     type: MessageType
     content: str
     direction: MessageDirection
@@ -34,7 +35,7 @@ class MessageBase(BaseModel):
 
 
 class Message(MessageBase):
-    id: int
+    id: uuid.UUID
     timestamp: datetime
 
 

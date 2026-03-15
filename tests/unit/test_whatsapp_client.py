@@ -4,6 +4,7 @@ The number-formatting logic has country-specific branches (Mexico 521→52,
 Argentina 549→54) that caused real bugs in production. These tests are
 purely synchronous — no HTTP calls needed.
 """
+import uuid
 import pytest
 from unittest.mock import AsyncMock, patch
 from app.infrastructure.clients.whatsapp import WhatsAppClient
@@ -33,7 +34,7 @@ async def test_whatsapp_send_product_message(mock_async_client_class):
     client = make_client()
     
     test_product = Product(
-        id="p_test",
+        id=uuid.uuid4(),
         name="Mock Product",
         price=120.50,
         description="A great mock product",

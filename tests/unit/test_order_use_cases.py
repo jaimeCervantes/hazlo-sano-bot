@@ -8,6 +8,7 @@ Covers all branches of the order-handling logic:
 - Incrementing quantity of an item already in the order
 - Total calculation
 """
+import uuid
 import pytest
 from datetime import datetime
 from unittest.mock import AsyncMock, MagicMock
@@ -20,20 +21,25 @@ from app.use_cases.orders import OrderUseCases
 
 # ── Fixtures ──────────────────────────────────────────────────────────────────
 
+TEST_USER_ID = uuid.uuid4()
+TEST_ORDER_ID = uuid.uuid4()
+TEST_PRODUCT_ID_1 = uuid.uuid4()
+TEST_PRODUCT_ID_2 = uuid.uuid4()
+
 def make_user():
-    return user_models.User(id=1, external_id="5215550001", name="Test", created_at=datetime.now())
+    return user_models.User(id=TEST_USER_ID, external_id="5215550001", name="Test", created_at=datetime.now())
 
 
 def make_products():
     return [
-        product_models.Product(id="p1", name="Jugo Verde", price=50.0),
-        product_models.Product(id="p2", name="Bowl Detox", price=80.0),
+        product_models.Product(id=TEST_PRODUCT_ID_1, name="Jugo Verde", price=50.0),
+        product_models.Product(id=TEST_PRODUCT_ID_2, name="Bowl Detox", price=80.0),
     ]
 
 
-def make_empty_order(user_id=1):
+def make_empty_order(user_id=None):
     return order_models.Order(
-        id=10, user_id=user_id, items=[], total=0.0,
+        id=TEST_ORDER_ID, user_id=user_id or TEST_USER_ID, items=[], total=0.0,
         status=order_models.OrderStatus.DRAFT, created_at=datetime.now()
     )
 
@@ -101,7 +107,7 @@ async def test_appends_to_existing_order():
 async def test_increments_quantity_for_existing_item():
     repo = AsyncMock()
     existing_order = make_empty_order()
-    existing_order.items = [{"product_id": "p1", "name": "Jugo Verde", "price": 50.0, "quantity": 1}]
+    existing_order.items = [{"product_id": TEST_PRODUCT_ID_1, "name": "Jugo Verde", "price": 50.0, "quantity": 1}]
     existing_order.total = 50.0
     uc = OrderUseCases(repo)
     intent = make_intent(product_name="Jugo Verde", quantity=3)
@@ -114,7 +120,7 @@ async def test_increments_quantity_for_existing_item():
 async def test_total_calculated_for_multiple_different_items():
     repo = AsyncMock()
     existing_order = make_empty_order()
-    existing_order.items = [{"product_id": "p1", "name": "Jugo Verde", "price": 50.0, "quantity": 2}]
+    existing_order.items = [{"product_id": TEST_PRODUCT_ID_1, "name": "Jugo Verde", "price": 50.0, "quantity": 2}]
     uc = OrderUseCases(repo)
     intent = make_intent(product_name="Bowl Detox", quantity=1)
     await uc.handle_order_intent(make_user(), intent, make_products(), active_order=existing_order)

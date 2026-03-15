@@ -1,3 +1,4 @@
+import uuid
 from typing import Optional, List
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -40,7 +41,7 @@ class PostgresMessageRepository(repositories.MessageRepository):
         await self.session.refresh(db_message)
         return _to_domain(db_message)
 
-    async def get_by_id(self, message_id: int) -> Optional[domain_models.Message]:
+    async def get_by_id(self, message_id: uuid.UUID) -> Optional[domain_models.Message]:
         result = await self.session.execute(
             select(db_models.Message).where(db_models.Message.id == message_id)
         )
@@ -54,7 +55,7 @@ class PostgresMessageRepository(repositories.MessageRepository):
         db_message = result.scalar_one_or_none()
         return _to_domain(db_message) if db_message else None
 
-    async def get_last_messages(self, user_id: int, limit: int = 5) -> List[domain_models.Message]:
+    async def get_last_messages(self, user_id: uuid.UUID, limit: int = 5) -> List[domain_models.Message]:
         result = await self.session.execute(
             select(db_models.Message)
             .where(db_models.Message.user_id == user_id)

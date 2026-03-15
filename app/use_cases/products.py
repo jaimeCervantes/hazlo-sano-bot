@@ -1,3 +1,4 @@
+import uuid
 import logging
 from typing import List, Optional
 from app.domain.ports import repositories, services
@@ -51,5 +52,5 @@ class ProductUseCases:
     async def get_all_products(self) -> List[Product]:
         return await self.product_repo.get_all()
 
-    async def get_product(self, product_id: str) -> Optional[Product]:
+    async def get_product(self, product_id: uuid.UUID) -> Optional[Product]:
         return await self.product_repo.get_by_id(product_id)

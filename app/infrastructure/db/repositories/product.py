@@ -1,3 +1,4 @@
+import uuid
 from typing import Optional, List
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -32,7 +33,7 @@ class PostgresProductRepository(repositories.ProductRepository):
         db_products = result.scalars().all()
         return [self._to_domain(p) for p in db_products]
 
-    async def get_by_id(self, product_id: str) -> Optional[domain_models.Product]:
+    async def get_by_id(self, product_id: uuid.UUID) -> Optional[domain_models.Product]:
         result = await self.session.execute(
             select(db_models.Product).where(db_models.Product.id == product_id)
         )
@@ -53,7 +54,6 @@ class PostgresProductRepository(repositories.ProductRepository):
 
     async def create(self, product: domain_models.Product) -> domain_models.Product:
         db_product = db_models.Product(
-            id=product.id,
             name=product.name,
             price=product.price,
             is_available=product.is_available,

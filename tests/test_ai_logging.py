@@ -8,6 +8,7 @@ from sqlalchemy import select
 
 from app.infrastructure.db.models.base import Base
 from app.infrastructure.db.models.ai_log import AiTrainingLog
+from app.infrastructure.db.models.user import User
 from app.infrastructure.clients.gemini import GeminiIntentResolver
 from app.infrastructure.db.repositories.ai_log import PostgresAiTrainingLogRepository
 from app.domain.models.ai_log import AiTrainingLog as AiTrainingLogEntity
@@ -18,7 +19,8 @@ async def test_gemini_resolver_logs_to_db():
     # Setup in-memory SQLite for testing
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+        # Only create the tables this test needs (avoids PostGIS types unsupported by SQLite)
+        await conn.run_sync(lambda sync_conn: Base.metadata.create_all(sync_conn, tables=[User.__table__, AiTrainingLog.__table__]))
     
     AsyncSessionLocal = async_sessionmaker(engine, expire_on_commit=False)
     
@@ -47,7 +49,8 @@ async def test_gemini_resolver_logs_to_db():
         
         # Call resolve
         user_query = "Hola bot"
-        result = await resolver.resolve(user_query, context={"user_id": 1})
+        test_user_id = uuid.uuid4()
+        result = await resolver.resolve(user_query, context={"user_id": test_user_id})
         
         # Verify result
         assert result.intent == "Greeting"
@@ -62,6 +65,6 @@ async def test_gemini_resolver_logs_to_db():
         assert logs[0].user_query == user_query
         assert logs[0].response_text == "¡Hola! ¿En qué puedo ayudarte?"
         assert logs[0].tokens_used == 100
-        assert logs[0].user_id == 1
+        assert logs[0].user_id == test_user_id
         
     await engine.dispose()
