@@ -27,6 +27,10 @@ class TestSettings(Settings):
     WHATSAPP_PHONE_NUMBER_ID: str = "123456"
     GEMINI_API_KEY: str = "test_gemini_key"
     DATABASE_URL: str = "sqlite+aiosqlite:///:memory:"
+    FACEBOOK_VERIFY_TOKEN: str = "my_secret_token"
+    FACEBOOK_APP_SECRET: str = ""
+    FACEBOOK_PAGE_ACCESS_TOKEN: str = "test_fb_token"
+    FACEBOOK_PAGE_ID: str = "12345678"
 
     def __init__(self, **values):
         super().__init__(**values)
@@ -36,6 +40,10 @@ class TestSettings(Settings):
         self.WHATSAPP_PHONE_NUMBER_ID = "123456"
         self.GEMINI_API_KEY = "test_gemini_key"
         self.DATABASE_URL = "sqlite+aiosqlite:///:memory:"
+        self.FACEBOOK_VERIFY_TOKEN = "my_secret_token"
+        self.FACEBOOK_APP_SECRET = ""
+        self.FACEBOOK_PAGE_ACCESS_TOKEN = "test_fb_token"
+        self.FACEBOOK_PAGE_ID = "12345678"
 
 
 @pytest.fixture
@@ -71,13 +79,17 @@ def mock_embedding_service():
 @pytest.fixture
 def client(test_settings, mock_user_repo, mock_message_repo, mock_whatsapp_service, mock_intent_resolver, mock_embedding_service):
     from app.api.endpoints.whatsapp import get_settings as whatsapp_get_settings
+    from app.api.endpoints.facebook import get_settings as facebook_get_settings
     from app.use_cases.messages import MessageUseCases
 
     app.dependency_overrides[whatsapp_get_settings] = lambda: test_settings
+    app.dependency_overrides[facebook_get_settings] = lambda: test_settings
     app.dependency_overrides[dependencies.get_user_repository] = lambda: mock_user_repo
     app.dependency_overrides[dependencies.get_message_repository] = lambda: mock_message_repo
-    app.dependency_overrides[dependencies.get_messaging_service] = lambda: mock_whatsapp_service
-    app.dependency_overrides[dependencies.get_intent_resolver] = lambda: mock_intent_resolver
+    app.dependency_overrides[dependencies.get_whatsapp_messaging_service] = lambda: mock_whatsapp_service
+    app.dependency_overrides[dependencies.get_whatsapp_intent_resolver] = lambda: mock_intent_resolver
+    app.dependency_overrides[dependencies.get_telegram_intent_resolver] = lambda: mock_intent_resolver
+    app.dependency_overrides[dependencies.get_facebook_intent_resolver] = lambda: mock_intent_resolver
     app.dependency_overrides[dependencies.get_embedding_service] = lambda: mock_embedding_service
     
     # Mock product and order repos if needed, but for now we need use_cases
@@ -91,7 +103,7 @@ def client(test_settings, mock_user_repo, mock_message_repo, mock_whatsapp_servi
         order_repo=MagicMock(),
         embedding_service=mock_embedding_service
     )
-    app.dependency_overrides[dependencies.get_message_use_cases] = lambda: mock_use_cases
+    app.dependency_overrides[dependencies.get_whatsapp_message_use_cases] = lambda: mock_use_cases
 
     with TestClient(app) as client:
         yield client

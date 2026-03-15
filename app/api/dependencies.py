@@ -1,14 +1,17 @@
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.infrastructure.database import get_db
-from app.core.config import get_settings
+from app.core.config import get_settings, Settings
 from app.infrastructure.db.repositories.user import PostgresUserRepository
 from app.infrastructure.db.repositories.message import PostgresMessageRepository
 from app.infrastructure.db.repositories.order import PostgresOrderRepository
 from app.infrastructure.db.repositories.product import PostgresProductRepository
 from app.infrastructure.db.repositories.ai_log import PostgresAiTrainingLogRepository
 from app.infrastructure.clients.whatsapp import WhatsAppClient
+from app.infrastructure.clients.facebook import FacebookClient
+from app.infrastructure.clients.telegram import TelegramClient
 from app.infrastructure.clients.gemini import GeminiIntentResolver, StubIntentResolver
+from app.infrastructure.clients.embeddings import GeminiEmbeddingService
 from app.use_cases.messages import MessageUseCases
 from app.use_cases.products import ProductUseCases
 from app.domain.ports import repositories, services
@@ -28,21 +31,34 @@ async def get_product_repository(session: AsyncSession = Depends(get_db)) -> rep
 async def get_ai_log_repository(session: AsyncSession = Depends(get_db)) -> repositories.AiTrainingLogRepository:
     return PostgresAiTrainingLogRepository(session)
 
-async def get_messaging_service(settings=Depends(get_settings)) -> services.MessagingService:
+async def get_whatsapp_messaging_service(settings=Depends(get_settings)) -> services.MessagingService:
     return WhatsAppClient(
         api_token=settings.WHATSAPP_API_TOKEN,
         phone_number_id=settings.WHATSAPP_PHONE_NUMBER_ID
     )
 
-from app.infrastructure.clients.prompts.hazlo_sano import HazloSanoPromptProvider
+async def get_facebook_messaging_service(settings: Settings = Depends(get_settings)) -> services.MessagingService:
+    return FacebookClient(
+        page_access_token=settings.FACEBOOK_PAGE_ACCESS_TOKEN,
+        page_id=settings.FACEBOOK_PAGE_ID
+    )
 
-async def get_prompt_provider() -> services.PromptProvider:
+async def get_telegram_messaging_service(settings: Settings = Depends(get_settings)) -> services.MessagingService:
+    return TelegramClient(settings.TELEGRAM_BOT_TOKEN)
+
+from app.infrastructure.clients.prompts.hazlo_sano import HazloSanoPromptProvider
+from app.infrastructure.clients.prompts.telegram import TelegramPromptProvider
+
+async def get_whatsapp_prompt_provider() -> services.PromptProvider:
     return HazloSanoPromptProvider()
 
-async def get_intent_resolver(
-    settings=Depends(get_settings),
-    ai_log_repo=Depends(get_ai_log_repository),
-    prompt_provider=Depends(get_prompt_provider)
+async def get_telegram_prompt_provider() -> services.PromptProvider:
+    return TelegramPromptProvider()
+
+async def _get_intent_resolver(
+    settings: Settings,
+    ai_log_repo: repositories.AiTrainingLogRepository,
+    prompt_provider: services.PromptProvider
 ) -> services.IntentResolver:
     if settings.GEMINI_API_KEY:
         return GeminiIntentResolver(
@@ -52,19 +68,76 @@ async def get_intent_resolver(
         )
     return StubIntentResolver()
 
-from app.infrastructure.clients.embeddings import GeminiEmbeddingService
+async def get_whatsapp_intent_resolver(
+    settings=Depends(get_settings),
+    ai_log_repo=Depends(get_ai_log_repository),
+    prompt_provider=Depends(get_whatsapp_prompt_provider)
+) -> services.IntentResolver:
+    return await _get_intent_resolver(settings, ai_log_repo, prompt_provider)
+
+async def get_telegram_intent_resolver(
+    settings=Depends(get_settings),
+    ai_log_repo=Depends(get_ai_log_repository),
+    prompt_provider=Depends(get_telegram_prompt_provider)
+) -> services.IntentResolver:
+    return await _get_intent_resolver(settings, ai_log_repo, prompt_provider)
+
+async def get_facebook_intent_resolver(
+    settings=Depends(get_settings),
+    ai_log_repo=Depends(get_ai_log_repository),
+    prompt_provider=Depends(get_whatsapp_prompt_provider) # Default to WhatsApp for now
+) -> services.IntentResolver:
+    return await _get_intent_resolver(settings, ai_log_repo, prompt_provider)
 
 async def get_embedding_service(settings=Depends(get_settings)) -> services.EmbeddingService:
     return GeminiEmbeddingService(api_key=settings.GEMINI_API_KEY)
 
-async def get_message_use_cases(
+async def get_whatsapp_message_use_cases(
     message_repo=Depends(get_message_repository),
     user_repo=Depends(get_user_repository),
-    messaging_service=Depends(get_messaging_service),
-    intent_resolver=Depends(get_intent_resolver),
+    messaging_service=Depends(get_whatsapp_messaging_service),
+    intent_resolver=Depends(get_whatsapp_intent_resolver),
     product_repo=Depends(get_product_repository),
     order_repo=Depends(get_order_repository),
     embedding_service=Depends(get_embedding_service),
+) -> MessageUseCases:
+    return MessageUseCases(
+        message_repo=message_repo,
+        user_repo=user_repo,
+        messaging_service=messaging_service,
+        intent_resolver=intent_resolver,
+        product_repo=product_repo,
+        order_repo=order_repo,
+        embedding_service=embedding_service,
+    )
+
+async def get_facebook_message_use_cases(
+    message_repo: repositories.MessageRepository = Depends(get_message_repository),
+    user_repo: repositories.UserRepository = Depends(get_user_repository),
+    messaging_service: services.MessagingService = Depends(get_facebook_messaging_service),
+    intent_resolver: services.IntentResolver = Depends(get_facebook_intent_resolver),
+    product_repo: repositories.ProductRepository = Depends(get_product_repository),
+    order_repo: repositories.OrderRepository = Depends(get_order_repository),
+    embedding_service: services.EmbeddingService = Depends(get_embedding_service),
+) -> MessageUseCases:
+    return MessageUseCases(
+        message_repo=message_repo,
+        user_repo=user_repo,
+        messaging_service=messaging_service,
+        intent_resolver=intent_resolver,
+        product_repo=product_repo,
+        order_repo=order_repo,
+        embedding_service=embedding_service,
+    )
+
+async def get_telegram_message_use_cases(
+    message_repo: repositories.MessageRepository = Depends(get_message_repository),
+    user_repo: repositories.UserRepository = Depends(get_user_repository),
+    messaging_service: services.MessagingService = Depends(get_telegram_messaging_service),
+    intent_resolver: services.IntentResolver = Depends(get_telegram_intent_resolver),
+    product_repo: repositories.ProductRepository = Depends(get_product_repository),
+    order_repo: repositories.OrderRepository = Depends(get_order_repository),
+    embedding_service: services.EmbeddingService = Depends(get_embedding_service),
 ) -> MessageUseCases:
     return MessageUseCases(
         message_repo=message_repo,

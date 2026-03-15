@@ -9,6 +9,13 @@ class Settings(BaseSettings):
     WHATSAPP_VERIFY_TOKEN: str
     WHATSAPP_API_TOKEN: str
     WHATSAPP_PHONE_NUMBER_ID: str
+    # Facebook tokens
+    FACEBOOK_VERIFY_TOKEN: str = "my_secret_token"
+    FACEBOOK_PAGE_ACCESS_TOKEN: str = ""
+    FACEBOOK_PAGE_ID: str = ""
+    FACEBOOK_APP_SECRET: str = ""
+    TELEGRAM_BOT_TOKEN: str = ""
+
     GEMINI_API_KEY: str
     PORT: int = 8000
     

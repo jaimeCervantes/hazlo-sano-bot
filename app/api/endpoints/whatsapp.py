@@ -2,7 +2,7 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, BackgroundTasks
 from app.core.config import Settings, get_settings
 from app.use_cases.messages import MessageUseCases
-from app.api.dependencies import get_message_use_cases
+from app.api.dependencies import get_whatsapp_message_use_cases
 from app.infrastructure.clients.parsers.whatsapp import WhatsAppPayloadParser
 
 logger = logging.getLogger(__name__)
@@ -34,7 +34,7 @@ async def verify_webhook(
 async def handle_message(
     request: Request,
     background_tasks: BackgroundTasks,
-    message_use_cases: MessageUseCases = Depends(get_message_use_cases)
+    message_use_cases: MessageUseCases = Depends(get_whatsapp_message_use_cases)
 ):
     """Receive incoming messages from WhatsApp Cloud API and process in background."""
     try:

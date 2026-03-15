@@ -5,6 +5,7 @@ from app.domain.models import user as user_models
 from app.domain.models import order as order_models
 from app.domain.models import product as product_models
 from app.domain.models import intent as intent_models
+from app.domain.models import message as message_models
 from app.domain.models.message import IncomingMessage, MessageChannel
 from app.use_cases.messages import MessageUseCases
 from app.infrastructure.clients.gemini import GeminiIntentResolver
@@ -26,7 +27,11 @@ async def test_message_use_case_add_item_intent():
     mock_message_repo.get_by_external_message_id.return_value = None
     
     # Mock message repo for get_last_messages used in context
-    mock_message_repo.get_last_messages.return_value = []
+    # Needs at least 2 messages for the rich follow-up condition (> 1)
+    mock_message_repo.get_last_messages.return_value = [
+        message_models.Message(id=1, user_id=1, type="text", content="msg 1", direction="incoming", channel="whatsapp", timestamp=datetime.now()),
+        message_models.Message(id=2, user_id=1, type="text", content="msg 2", direction="outgoing", channel="whatsapp", timestamp=datetime.now())
+    ]
 
     # Data
     user = user_models.User(id=1, external_id="123", name="Test User", created_at=datetime.now())
@@ -61,8 +66,9 @@ async def test_message_use_case_add_item_intent():
     # Assertions
     mock_user_repo.get_by_external_id.assert_awaited_with("123")
     
-    # search_semantic is called twice: once for context, once for rich multimedia follow-up
-    assert mock_product_repo.search_semantic.call_count == 2
+    # search_semantic is called once for rich multimedia follow-up
+    # (the first call for context is currently disabled in MessageUseCases)
+    assert mock_product_repo.search_semantic.call_count == 1
     
     mock_intent_resolver.resolve.assert_awaited()
     
