@@ -57,8 +57,29 @@ async def test_telegram_send_product_message_escapes_content(mock_async_client_c
     assert "Great\\. Amazing\\-Deal" in caption
     assert "Precio: \\$99.99" in caption
 
+@pytest.mark.asyncio
+@patch("app.infrastructure.clients.telegram.httpx.AsyncClient")
+async def test_telegram_send_typing_indicator(mock_async_client_class):
+    mock_response = AsyncMock()
+    mock_response.status_code = 200
+    mock_response.raise_for_status = MagicMock()
+    
+    mock_client_instance = AsyncMock()
+    mock_client_instance.post.return_value = mock_response
+    mock_async_client_class.return_value.__aenter__.return_value = mock_client_instance
+
+    client = make_client()
+    await client.send_typing_indicator("12345")
+
+    args, kwargs = mock_client_instance.post.call_args
+    assert "/sendChatAction" in args[0]
+    payload = kwargs["json"]
+    assert payload["chat_id"] == "12345"
+    assert payload["action"] == "typing"
+
 def test_escape_markdown_v2():
     client = make_client()
     text = "Hello! . - _ * [ ] ( ) ~ ` > # + = | { }"
     expected = "Hello\\! \\. \\- \\_ \\* \\[ \\] \\( \\) \\~ \\` \\> \\# \\+ \\= \\| \\{ \\}"
     assert client._escape_markdown_v2(text) == expected
+

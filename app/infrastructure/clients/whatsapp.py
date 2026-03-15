@@ -1,6 +1,7 @@
 import logging
 import traceback
 import httpx
+from typing import Optional
 from app.domain.ports.services import WhatsAppService
 
 logger = logging.getLogger(__name__)
@@ -39,7 +40,7 @@ class WhatsAppClient(WhatsAppService):
                 return False
 
     
-    async def send_typing_indicator(self, message_id: str) -> bool:
+    async def send_typing_indicator(self, to: str, message_id: Optional[str] = None) -> bool:
         data = {
             "messaging_product": "whatsapp",
             "status": "read",

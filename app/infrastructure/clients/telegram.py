@@ -3,7 +3,7 @@
 import logging
 import httpx
 import traceback
-from typing import Any
+from typing import Any, Optional
 from app.domain.ports.services import MessagingService
 
 logger = logging.getLogger(__name__)
@@ -52,7 +52,7 @@ class TelegramClient(MessagingService):
                 logger.error(traceback.format_exc())
                 return False
 
-    async def send_typing_indicator(self, to: str) -> bool:
+    async def send_typing_indicator(self, to: str, message_id: Optional[str] = None) -> bool:
         data = {
             "chat_id": to,
             "action": "typing"

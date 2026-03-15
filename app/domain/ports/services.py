@@ -12,6 +12,16 @@ class MessagingService(ABC):
         """Send a rich multimedia message containing product details (image, name, description, price)."""
         pass
 
+    @abstractmethod
+    async def send_typing_indicator(self, to: str, message_id: Optional[str] = None) -> bool:
+        """Sends a typing indicator to the user.
+        
+        Args:
+            to: The recipient ID (phone number for WA, chat_id for Telegram/FB).
+            message_id: Optional platform-specific message ID (required by WhatsApp).
+        """
+        pass
+
 # Alias for backwards compatibility with any existing direct references
 WhatsAppService = MessagingService
 
