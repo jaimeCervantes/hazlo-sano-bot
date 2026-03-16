@@ -1,5 +1,6 @@
 import logging
 import json
+import re
 import time
 import uuid
 import unicodedata
@@ -14,6 +15,18 @@ from app.domain.models.ai_log import AiTrainingLog
 from app.infrastructure.intents_dicts import _INTENT_KEYWORDS, _INTENT_RESPONSES, _DEFAULT_RESPONSE
 
 logger = logging.getLogger(__name__)
+
+# Valid JSON escape characters (after the backslash)
+_VALID_JSON_ESCAPES = set('"\\\/bfnrtu')
+
+def _sanitize_json(raw: str) -> str:
+    """Remove invalid backslash-escapes that Gemini sometimes emits (e.g. MarkdownV2 \\. \\! \\-)."""
+    def _fix(match: re.Match) -> str:
+        char_after = match.group(1)
+        if char_after in _VALID_JSON_ESCAPES:
+            return match.group(0)  # keep valid escapes
+        return char_after  # drop the backslash
+    return re.sub(r'\\(.)', _fix, raw)
 
 class GeminiIntentResolver(IntentResolver):
     def __init__(self, api_key: str, prompt_provider: PromptProvider, ai_training_log_repo: Optional[AiTrainingLogRepository] = None):
@@ -38,7 +51,7 @@ class GeminiIntentResolver(IntentResolver):
                 }
             )
             
-            response_json = json.loads(response.text)
+            response_json = json.loads(_sanitize_json(response.text))
             response_text = response_json.get("response_text", "")
             
             if hasattr(response, 'usage_metadata'):
