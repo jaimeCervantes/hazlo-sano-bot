@@ -2,12 +2,127 @@
 """
 import asyncio
 import logging
+import re
 import httpx
 import traceback
-from typing import Any, Optional, Dict
+from typing import Any, Optional, Dict, List
 from app.domain.ports.services import MessagingService
 
 logger = logging.getLogger(__name__)
+
+# MarkdownV2 special characters that must be escaped in plain text.
+_SPECIAL_CHARS = r"_*[]()~`>#+-=|{}.!\\"
+
+# Regex that recognises intentional MarkdownV2 formatting spans.
+# Order matters: longer / more specific patterns first.
+_MD_TOKEN_RE = re.compile(
+    r"(?s)"
+    r"```.*?```"              # fenced code block
+    r"|`[^`]+`"               # inline code
+    r"|\|\|.+?\|\|"           # spoiler ||text||
+    r"|\*\*\*.+?\*\*\*"       # bold-italic ***text***
+    r"|\*\*.+?\*\*"           # bold **text** (common markdown)
+    r"|\*[^*]+\*"             # bold *text* (MarkdownV2 native)
+    r"|__[^_]+__"             # underline __text__
+    r"|_[^_]+_"               # italic _text_
+    r"|~[^~]+~"               # strikethrough ~text~
+    r"|\[[^\]]+\]\([^)]+\)"   # inline link [text](url)
+)
+
+
+def _strip_pre_escapes(text: str) -> str:
+    r"""Remove backslash-escapes the AI may have already applied.
+
+    Gemini sometimes pre-escapes MarkdownV2 special chars (e.g. ``\.``
+    ``\!`` ``\-``).  We need a clean string so our own escaping does not
+    produce double-escapes like ``\\.`` which Telegram renders literally.
+    """
+    return re.sub(r'\\([' + re.escape(_SPECIAL_CHARS) + r'])', r'\1', text)
+
+
+def _escape_plain(text: str) -> str:
+    """Escape every MarkdownV2 special char in a plain-text segment."""
+    if not text:
+        return ""
+    escaped = text
+    # Backslash first to avoid double-escaping.
+    escaped = escaped.replace("\\", "\\\\")
+    for ch in _SPECIAL_CHARS:
+        if ch == "\\":
+            continue
+        escaped = escaped.replace(ch, f"\\{ch}")
+    return escaped
+
+
+def _escape_inner(inner: str, keep: str = "") -> str:
+    """Escape special chars inside a formatting span, preserving its delimiters."""
+    escaped = inner
+    escaped = escaped.replace("\\", "\\\\")
+    for ch in _SPECIAL_CHARS:
+        if ch == "\\" or ch in keep:
+            continue
+        escaped = escaped.replace(ch, f"\\{ch}")
+    return escaped
+
+
+def _process_token(tok: str) -> str:
+    """Escape inner content of a formatting token, keeping delimiters intact."""
+    # Code blocks / inline code: content is literal.
+    if tok.startswith("```"):
+        return tok
+    if tok.startswith("`"):
+        return tok
+    # Spoiler ||text||
+    if tok.startswith("||") and tok.endswith("||"):
+        return f"||{_escape_inner(tok[2:-2])}||"
+    # Bold-italic ***text***
+    if tok.startswith("***") and tok.endswith("***"):
+        return f"***{_escape_inner(tok[3:-3], keep='*')}***"
+    # Bold **text** → convert to single * for MarkdownV2
+    if tok.startswith("**") and tok.endswith("**") and not tok.startswith("***"):
+        return f"*{_escape_inner(tok[2:-2], keep='*')}*"
+    # Bold *text*
+    if tok.startswith("*") and tok.endswith("*"):
+        return f"*{_escape_inner(tok[1:-1], keep='*')}*"
+    # Underline __text__
+    if tok.startswith("__") and tok.endswith("__"):
+        return f"__{_escape_inner(tok[2:-2], keep='_')}__"
+    # Italic _text_
+    if tok.startswith("_") and tok.endswith("_"):
+        return f"_{_escape_inner(tok[1:-1], keep='_')}_"
+    # Strikethrough ~text~
+    if tok.startswith("~") and tok.endswith("~"):
+        return f"~{_escape_inner(tok[1:-1], keep='~')}~"
+    # Link [text](url)
+    m = re.match(r"\[([^\]]+)\]\(([^)]+)\)", tok)
+    if m:
+        return f"[{_escape_inner(m.group(1))}]({m.group(2)})"
+    return tok
+
+
+def escape_markdown_v2(text: str) -> str:
+    """Escape a string for Telegram MarkdownV2 **preserving** intentional
+    formatting (bold, italic, code, links, etc.).
+
+    Use this for AI-generated content that already contains formatting markers.
+    For raw user data that will be wrapped in delimiters manually, use the
+    simpler ``_escape_markdown_v2`` instance method instead.
+    """
+    if not text:
+        return ""
+    # Strip any escaping the AI already applied to avoid double-escaping.
+    text = _strip_pre_escapes(text)
+    parts: List[str] = []
+    last = 0
+    for m in _MD_TOKEN_RE.finditer(text):
+        s, e = m.span()
+        if s > last:
+            parts.append(_escape_plain(text[last:s]))
+        parts.append(_process_token(m.group(0)))
+        last = e
+    if last < len(text):
+        parts.append(_escape_plain(text[last:]))
+    return "".join(parts)
 
 class TelegramClient(MessagingService):
     def __init__(self, bot_token: str):
@@ -31,10 +146,10 @@ class TelegramClient(MessagingService):
         return escaped
 
     async def send_message(self, to: str, content: str) -> bool:
-        # safe_content = self._escape_markdown_v2(content)
+        safe_content = escape_markdown_v2(content)
         data = {
             "chat_id": to,
-            "text": content,
+            "text": safe_content,
             "parse_mode": "MarkdownV2",
         }
 

@@ -114,9 +114,8 @@ class MessageUseCases:
         
             if len(last_messages) > 1 and intent_result.intent in product_related_intents and intent_result.confidence > 0.5:
                 # ── Semantic Search & Rich Multimedia Follow-up ──────────────────
-                # Always perform semantic search to see if the interaction relates to products/services.
-                # Use intent, confidence, and AI response to find matching products.
-                search_query = f"User message: {msg.text}. User intent: {intent_result.intent} (confidence: {intent_result.confidence})."
+                # Perform semantic search using user text + intent for clean embeddings.
+                search_query = f"{msg.text}. {intent_result.intent}"
                 logger.info("Performing rich semantic search: %s", search_query)
 
                 rich_query_embedding = await self.embedding_service.generate_embedding(search_query)

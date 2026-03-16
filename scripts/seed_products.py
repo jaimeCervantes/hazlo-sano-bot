@@ -28,13 +28,16 @@ INITIAL_PRODUCTS = [
     Product(
         id=uuid.uuid5(uuid.NAMESPACE_DNS, "Pechuga a la naranja"),
         seller_id=DEFAULT_SELLER_ID,
-        name="Pechuga a la naranja",
+        name="Pechuga de pollo a la naranja en bistec",
         price=105.00,
-        description="""Proteína magra para recuperación muscular y Grasas Buenas
+        description="""Proteína de pollo magra para recuperación muscular y Grasas Buenas
 + Pan de masa madre con crema de cacahuate y fruta
 + Super Bowl de 18 ingredientes (Proteína vegetal, ligero y súper nutritivo. 18 ingredientes para tu microbiota, tu segundo cerebro.
-INGREDIENTES: Nuez, almendras, arándanos, fresa, espinacas, lechuga, aguacate, zanahoria, pepino, jícama, jitomate, cebolla, manzana, uva, queso, ajonjolí negro, arroz integral, frijoles hervidos o refritos.
+
+INGREDIENTES:
+Nuez, almendras, arándanos, fresa, espinacas, lechuga, aguacate, zanahoria, pepino, jícama, jitomate, cebolla, manzana, uva, queso, ajonjolí negro, arroz integral, frijoles hervidos o refritos.
 Y el aderezo de tu preferencia).
+
 Aderezos artesanales/caseros:
 - Dorado
 - Vinagreta balsámica,
@@ -48,13 +51,16 @@ Aderezos artesanales/caseros:
     Product(
         id=uuid.uuid5(uuid.NAMESPACE_DNS, "Pechuga asada"),
         seller_id=DEFAULT_SELLER_ID,
-        name="Pechuga asada",
+        name="Pechuga de pollo asada en bistec",
         price=105.00,
-        description="""Proteína magra para recuperación muscular y Grasas Buenas
+        description="""Proteína de pollo magra para recuperación muscular y Grasas Buenas
 + Pan de masa madre con crema de cacahuate y fruta
 + Super Bowl de 18 ingredientes (Proteína vegetal, ligero y súper nutritivo. 18 ingredientes para tu microbiota, tu segundo cerebro.
-INGREDIENTES: Nuez, almendras, arándanos, fresa, espinacas, lechuga, aguacate, zanahoria, pepino, jícama, jitomate, cebolla, manzana, uva, queso, ajonjolí negro, arroz integral, frijoles hervidos o refritos.
+
+INGREDIENTES:
+Nuez, almendras, arándanos, fresa, espinacas, lechuga, aguacate, zanahoria, pepino, jícama, jitomate, cebolla, manzana, uva, queso, ajonjolí negro, arroz integral, frijoles hervidos o refritos.
 Y el aderezo de tu preferencia).
+
 Aderezos artesanales/caseros:
 - Dorado
 - Vinagreta balsámica,

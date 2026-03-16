@@ -13,4 +13,4 @@ def test_telegram_prompt_contains_telegram_format():
     prompt = provider.build_prompt("Hola")
     assert "Telegram Format" in prompt
     assert "WhatsApp Format" not in prompt
-    assert "MarkdownV2" in prompt
+    assert "Markdown" in prompt

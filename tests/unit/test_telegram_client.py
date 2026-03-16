@@ -2,7 +2,7 @@ import asyncio
 import uuid
 import pytest
 from unittest.mock import AsyncMock, patch, MagicMock
-from app.infrastructure.clients.telegram import TelegramClient
+from app.infrastructure.clients.telegram import TelegramClient, escape_markdown_v2
 from app.domain.models.product import Product
 
 def make_client():
@@ -25,7 +25,7 @@ async def test_telegram_send_message_uses_markdown_v2(mock_async_client_class):
     args, kwargs = mock_client_instance.post.call_args
     payload = kwargs["json"]
     assert payload["parse_mode"] == "MarkdownV2"
-    assert payload["text"] == "Hello World!"
+    assert payload["text"] == "Hello World\\!"
 
 @pytest.mark.asyncio
 @patch("app.infrastructure.clients.telegram.httpx.AsyncClient")
@@ -101,3 +101,14 @@ def test_escape_markdown_v2():
     expected = "Hello\\! \\. \\- \\_ \\* \\[ \\] \\( \\) \\~ \\` \\> \\# \\+ \\= \\| \\{ \\}"
     assert client._escape_markdown_v2(text) == expected
 
+
+def test_mixed_formatting_and_plain():
+    """AI-generated content with formatting markers AND special chars."""
+    text = "Price: $9.99! *Bold* and _italic_ done."
+    result = escape_markdown_v2(text)
+    # Plain parts: . and ! are escaped, $ is NOT a MarkdownV2 special char
+    assert "Price: $9\\.99\\!" in result
+    # Formatting preserved
+    assert "*Bold*" in result
+    assert "_italic_" in result
+    assert "done\\." in result

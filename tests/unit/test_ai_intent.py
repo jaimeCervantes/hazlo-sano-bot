@@ -43,7 +43,7 @@ async def test_message_use_case_add_item_intent():
     mock_product_repo.search_semantic.return_value = [product]
 
     mock_intent_resolver.resolve.return_value = intent_models.IntentResult(
-        intent="Order food",
+        intent="Find product or service",
         confidence=0.9,
         entities={"product_name": "Jugo Verde", "quantity": 2},
         response_text="AI suggested response"

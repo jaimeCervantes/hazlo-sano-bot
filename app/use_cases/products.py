@@ -27,8 +27,10 @@ class ProductUseCases:
             parts.append(f"Descripción: {product.description}")
         if product.tags:
             parts.append(f"Etiquetas: {', '.join(product.tags)}")
+        if product.price is not None:
+            parts.append(f"Precio: ${product.price:.2f}")
         
-        return "".join(parts)
+        return "\n".join(parts)
 
     async def create_product(self, product: Product) -> Product:
         """Creates a product and auto-generates its semantic embedding."""

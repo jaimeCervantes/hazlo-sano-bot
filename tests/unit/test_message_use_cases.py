@@ -115,7 +115,7 @@ async def test_new_user_is_created_on_first_contact():
 
 @pytest.mark.asyncio
 async def test_low_confidence_food_intent_sends_clarification():
-    """confidence < 0.7 on Order food → clarification message, not order handling."""
+    """confidence < 0.7 on Find product or service → clarification message, not order handling."""
     message_repo = AsyncMock()
     message_repo.get_by_external_message_id.return_value = None
     message_repo.create.return_value = make_saved_message("quiero algo")
@@ -126,7 +126,7 @@ async def test_low_confidence_food_intent_sends_clarification():
 
     intent_resolver = AsyncMock()
     intent_resolver.resolve.return_value = intent_models.IntentResult(
-        intent="Order food", confidence=0.5, response_text="Algo rico"
+        intent="Find product or service", confidence=0.5, response_text="Pechuga de pollo asada"
     )
     product_repo = AsyncMock()
     product_repo.get_all.return_value = []
@@ -143,7 +143,7 @@ async def test_low_confidence_food_intent_sends_clarification():
     order_repo.create.assert_not_awaited()   # no order created
     messaging.send_message.assert_awaited_once()
     sent_text = messaging.send_message.call_args[0][1]
-    assert "específico" in sent_text
+    assert "Pechuga de pollo asada" in sent_text
 
 
 @pytest.mark.asyncio
@@ -305,7 +305,7 @@ async def test_product_search_uses_location_when_available():
 
     intent_resolver = AsyncMock()
     intent_resolver.resolve.return_value = intent_models.IntentResult(
-        intent="Order food", confidence=0.9, response_text="¡Claro!"
+        intent="Find product or service", confidence=0.9, response_text="¡Claro!"
     )
 
     product_repo = AsyncMock()

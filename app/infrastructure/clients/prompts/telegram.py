@@ -25,7 +25,7 @@ class TelegramPromptProvider(PromptProvider):
         
         **Response Instructions (Telegram Format):**
         
-        * **Formatting**: Use **MarkdownV2** style (e.g. *italic*, **bold**, __underline__).
+        * **Formatting**: Use Markdown style for formatting (e.g. *bold*, _italic_). Do NOT manually escape special characters like dots, exclamation marks, or dashes — the system handles escaping automatically.
         * **On first message**, if `is_first_message: true`greet the user and briefly mention the 4 pillars.
         * **Bullet Points:** Use relevant emojis (🥗, 😴, 🏃‍♂️, 🧘‍♂️).
         * **Structure:** Use BOLD CAPS for headers and titles. Use list, step and priorities. 
