@@ -18,7 +18,10 @@ class Settings(BaseSettings):
 
     GEMINI_API_KEY: str
     PORT: int = 8000
+
+    # Recommendation semantic search and nearest
     RECOMMENDATION_RADIUS_KM: int = 10
+    RECOMMENDATION_SEMANTIC_SIMILARITY_THRESHOLD: float = 0.3
     
     # Database
     DATABASE_URL: str

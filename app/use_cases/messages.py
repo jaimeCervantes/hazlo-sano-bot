@@ -85,13 +85,14 @@ class MessageUseCases:
                 "user": {"name": user.name, "external_id": user.external_id},
                 "user_id": user.id,
                 "has_location": user.last_latitude is not None,
+                "is_first_message": len(last_messages) == 0,
                 "last_messages": [m.model_dump() for m in last_messages],
             }
 
             # ── Resolve intent ───────────────────────────────────────────────
             t0 = time.time()
             intent_result = await self.intent_resolver.resolve(saved_message.content, context)
-            logger.info("Intent resolution took %.2fs", time.time() - t0)
+            logger.info(f"Intent resolution for intent {intent_result.intent} took {time.time() - t0}s")
 
             response_text = intent_result.response_text or "No entendí, ¿podrías repetir?"
 
@@ -107,7 +108,7 @@ class MessageUseCases:
             
             # Check if intent is product/service related OR high confidence matches exist
             product_related_intents = [
-                "Order food", "Sleep and rest", "Natural and nutritious food",
+                "Find product or service", "Sleep and rest", "Natural and nutritious food",
                 "Conscious movement and exercise", "Emotional and psychological health"
             ]
         
@@ -115,16 +116,17 @@ class MessageUseCases:
                 # ── Semantic Search & Rich Multimedia Follow-up ──────────────────
                 # Always perform semantic search to see if the interaction relates to products/services.
                 # Use intent, confidence, and AI response to find matching products.
-                search_query = f"User message: {msg.text}. User intent: {intent_result.intent} (confidence: {intent_result.confidence}). AI Response: {response_text}"
+                search_query = f"User message: {msg.text}. User intent: {intent_result.intent} (confidence: {intent_result.confidence})."
                 logger.info("Performing rich semantic search: %s", search_query)
 
                 rich_query_embedding = await self.embedding_service.generate_embedding(search_query)
-
+                from app.core.config import get_settings
+                settings = get_settings()
+                threshold = settings.RECOMMENDATION_SEMANTIC_SIMILARITY_THRESHOLD
                 # Threshold of 0.3 means we want a high cosine similarity (> 0.7), we are using 0.4 to be a bit more flexible in matching products/services that may not be an exact match but still relevant to the user's intent and the AI's response.
                 # Limit to top 3 results to avoid spamming the user
                 if user.last_latitude is not None and user.last_longitude is not None:
-                    from app.core.config import get_settings
-                    radius_m = get_settings().RECOMMENDATION_RADIUS_KM * 1000
+                    radius_m = settings.RECOMMENDATION_RADIUS_KM * 1000
                     logger.info("Using geo-filtered search (radius=%dm) for user %s", radius_m, user.id)
                     recommended_products = await self.product_repo.search_semantic_near(
                         rich_query_embedding,
@@ -132,14 +134,14 @@ class MessageUseCases:
                         longitude=user.last_longitude,
                         radius_m=radius_m,
                         limit=3,
-                        threshold=0.4,
+                        threshold=threshold
                     )
                     # Fallback: if no nearby products, try global search
                     if not recommended_products:
                         logger.info("No nearby products found, falling back to global semantic search.")
-                        recommended_products = await self.product_repo.search_semantic(rich_query_embedding, limit=3, threshold=0.4)
+                        recommended_products = await self.product_repo.search_semantic(rich_query_embedding, limit=3, threshold=threshold)
                 else:
-                    recommended_products = await self.product_repo.search_semantic(rich_query_embedding, limit=3, threshold=0.4)
+                    recommended_products = await self.product_repo.search_semantic(rich_query_embedding, limit=3, threshold=threshold)
 
                 if recommended_products and len(recommended_products) > 0:
                     logger.info("Found %d relevant products within threshold, sending rich media messages.", len(recommended_products))
