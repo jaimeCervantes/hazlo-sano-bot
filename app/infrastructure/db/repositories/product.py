@@ -2,7 +2,7 @@ import uuid
 from typing import Optional, List
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func as sa_func
-from geoalchemy2 import functions as geo_func
+from geoalchemy2.types import Geography
 from app.domain.ports import repositories
 from app.domain.models import product as domain_models
 from app.infrastructure.db.models import product as db_models
@@ -117,19 +117,27 @@ class PostgresProductRepository(repositories.ProductRepository):
         """Filter products to sellers with branches within radius_m, then rank by semantic similarity."""
         user_point = sa_func.ST_MakePoint(longitude, latitude)
 
-        stmt = (
-            select(db_models.Product)
+        # Subquery: distinct product IDs whose seller has a branch within radius
+        nearby_ids = (
+            select(db_models.Product.id)
             .join(seller_models.Seller, db_models.Product.seller_id == seller_models.Seller.id)
             .join(branch_models.Branch, branch_models.Branch.seller_id == seller_models.Seller.id)
             .where(
                 db_models.Product.is_available == True,
                 sa_func.ST_DWithin(
                     branch_models.Branch.location,
-                    sa_func.cast(user_point, geo_func.Geography),
+                    sa_func.cast(user_point, Geography),
                     radius_m,
                 ),
             )
             .distinct()
+            .subquery()
+        )
+
+        # Outer query: filter to nearby products, order by cosine distance
+        stmt = (
+            select(db_models.Product)
+            .where(db_models.Product.id.in_(select(nearby_ids.c.id)))
         )
 
         if threshold is not None:
