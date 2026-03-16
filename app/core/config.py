@@ -18,6 +18,7 @@ class Settings(BaseSettings):
 
     GEMINI_API_KEY: str
     PORT: int = 8000
+    RECOMMENDATION_RADIUS_KM: int = 10
     
     # Database
     DATABASE_URL: str

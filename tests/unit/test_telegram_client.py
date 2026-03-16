@@ -25,7 +25,7 @@ async def test_telegram_send_message_uses_markdown_v2(mock_async_client_class):
     args, kwargs = mock_client_instance.post.call_args
     payload = kwargs["json"]
     assert payload["parse_mode"] == "MarkdownV2"
-    assert payload["text"] == "Hello World\\!"
+    assert payload["text"] == "Hello World!"
 
 @pytest.mark.asyncio
 @patch("app.infrastructure.clients.telegram.httpx.AsyncClient")

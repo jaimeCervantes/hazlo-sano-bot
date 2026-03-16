@@ -17,15 +17,13 @@ class TelegramPayloadParser:
             message = payload.get("message")
             if not message:
                 # Could be an edited_message, callback_query, etc.
-                # For now we only handle new text messages
                 return None
             
             chat = message.get("chat")
             user = message.get("from")
-            text = message.get("text")
             message_id = message.get("message_id")
             
-            if not chat or not text or not message_id:
+            if not chat or not message_id:
                 return None
             
             # sender_id: chat_id is used for replies
@@ -37,6 +35,27 @@ class TelegramPayloadParser:
                 first_name = user.get("first_name", "")
                 last_name = user.get("last_name", "")
                 sender_name = f"{first_name} {last_name}".strip() or "User"
+
+            # ── Location messages ────────────────────────────────────
+            location = message.get("location")
+            if location:
+                lat = location.get("latitude")
+                lng = location.get("longitude")
+                if lat is not None and lng is not None:
+                    return IncomingMessage(
+                        channel=MessageChannel.TELEGRAM,
+                        sender_id=sender_id,
+                        sender_name=sender_name,
+                        text="📍 Ubicación compartida",
+                        external_message_id=str(message_id),
+                        latitude=float(lat),
+                        longitude=float(lng),
+                    )
+
+            # ── Text messages ────────────────────────────────────────
+            text = message.get("text")
+            if not text:
+                return None
 
             return IncomingMessage(
                 channel=MessageChannel.TELEGRAM,

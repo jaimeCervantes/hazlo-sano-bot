@@ -60,18 +60,31 @@ class MessageUseCases:
             )
             saved_message = await self.message_repo.create(incoming_message)
 
-            # Generate embedding for the user's message to find relevant products/services
-            # query_embedding = await self.embedding_service.generate_embedding(msg.text)
+            # ── Location message → save coords & confirm ─────────────────────
+            if msg.latitude is not None and msg.longitude is not None:
+                user = await self.user_repo.update_location(user.id, msg.latitude, msg.longitude)
+                logger.info("Updated location for user %s: (%s, %s)", user.id, msg.latitude, msg.longitude)
+                await self.messaging_service.send_message(
+                    msg.sender_id,
+                    "📍 ¡Ubicación recibida! Ahora te recomendaré productos y servicios cercanos a ti.",
+                )
+                # Persist outgoing confirmation
+                outgoing = message_models.MessageBase(
+                    user_id=user.id,
+                    type=message_models.MessageType.TEXT,
+                    content="📍 ¡Ubicación recibida! Ahora te recomendaré productos y servicios cercanos a ti.",
+                    direction=message_models.MessageDirection.OUTGOING,
+                    channel=msg.channel,
+                )
+                await self.message_repo.create(outgoing)
+                return
 
-            # Retrieve top 3 most relevant products/services
-            # products = await self.product_repo.search_semantic(query_embedding, limit=3, threshold=0.4)
-            
             last_messages = await self.message_repo.get_last_messages(user.id, 5)
 
             context = {
                 "user": {"name": user.name, "external_id": user.external_id},
                 "user_id": user.id,
-                # "products": [p.model_dump() for p in products],
+                "has_location": user.last_latitude is not None,
                 "last_messages": [m.model_dump() for m in last_messages],
             }
 
@@ -109,7 +122,24 @@ class MessageUseCases:
 
                 # Threshold of 0.3 means we want a high cosine similarity (> 0.7), we are using 0.4 to be a bit more flexible in matching products/services that may not be an exact match but still relevant to the user's intent and the AI's response.
                 # Limit to top 3 results to avoid spamming the user
-                recommended_products = await self.product_repo.search_semantic(rich_query_embedding, limit=3, threshold=0.4)
+                if user.last_latitude is not None and user.last_longitude is not None:
+                    from app.core.config import get_settings
+                    radius_m = get_settings().RECOMMENDATION_RADIUS_KM * 1000
+                    logger.info("Using geo-filtered search (radius=%dm) for user %s", radius_m, user.id)
+                    recommended_products = await self.product_repo.search_semantic_near(
+                        rich_query_embedding,
+                        latitude=user.last_latitude,
+                        longitude=user.last_longitude,
+                        radius_m=radius_m,
+                        limit=3,
+                        threshold=0.4,
+                    )
+                    # Fallback: if no nearby products, try global search
+                    if not recommended_products:
+                        logger.info("No nearby products found, falling back to global semantic search.")
+                        recommended_products = await self.product_repo.search_semantic(rich_query_embedding, limit=3, threshold=0.4)
+                else:
+                    recommended_products = await self.product_repo.search_semantic(rich_query_embedding, limit=3, threshold=0.4)
 
                 if recommended_products and len(recommended_products) > 0:
                     logger.info("Found %d relevant products within threshold, sending rich media messages.", len(recommended_products))

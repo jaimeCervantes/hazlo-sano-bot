@@ -52,3 +52,5 @@ class IncomingMessage(BaseModel):
     sender_name: str
     text: str
     external_message_id: str  # platform's own message ID — used for deduplication
+    latitude: Optional[float] = None   # populated when user shares a location
+    longitude: Optional[float] = None

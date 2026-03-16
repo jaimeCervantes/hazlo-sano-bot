@@ -1,10 +1,13 @@
 import uuid
 from typing import Optional, List
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, func as sa_func
+from geoalchemy2 import functions as geo_func
 from app.domain.ports import repositories
 from app.domain.models import product as domain_models
 from app.infrastructure.db.models import product as db_models
+from app.infrastructure.db.models import seller as seller_models
+from app.infrastructure.db.models import branch as branch_models
 
 class PostgresProductRepository(repositories.ProductRepository):
     def __init__(self, session: AsyncSession):
@@ -103,6 +106,37 @@ class PostgresProductRepository(repositories.ProductRepository):
             
         stmt = stmt.order_by(db_models.Product.embedding.cosine_distance(embedding)).limit(limit)
         
+        result = await self.session.execute(stmt)
+        db_products = result.scalars().all()
+        return [self._to_domain(p) for p in db_products]
+
+    async def search_semantic_near(
+        self, embedding: List[float], latitude: float, longitude: float,
+        radius_m: int = 10000, limit: int = 5, threshold: Optional[float] = None
+    ) -> List[domain_models.Product]:
+        """Filter products to sellers with branches within radius_m, then rank by semantic similarity."""
+        user_point = sa_func.ST_MakePoint(longitude, latitude)
+
+        stmt = (
+            select(db_models.Product)
+            .join(seller_models.Seller, db_models.Product.seller_id == seller_models.Seller.id)
+            .join(branch_models.Branch, branch_models.Branch.seller_id == seller_models.Seller.id)
+            .where(
+                db_models.Product.is_available == True,
+                sa_func.ST_DWithin(
+                    branch_models.Branch.location,
+                    sa_func.cast(user_point, geo_func.Geography),
+                    radius_m,
+                ),
+            )
+            .distinct()
+        )
+
+        if threshold is not None:
+            stmt = stmt.where(db_models.Product.embedding.cosine_distance(embedding) < threshold)
+
+        stmt = stmt.order_by(db_models.Product.embedding.cosine_distance(embedding)).limit(limit)
+
         result = await self.session.execute(stmt)
         db_products = result.scalars().all()
         return [self._to_domain(p) for p in db_products]

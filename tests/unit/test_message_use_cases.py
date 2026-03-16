@@ -240,3 +240,94 @@ async def test_missing_ai_response_text_uses_fallback():
 
     sent_text = messaging.send_message.call_args[0][1]
     assert "No entendí" in sent_text
+
+
+@pytest.mark.asyncio
+async def test_location_message_updates_user_and_sends_confirmation():
+    """When the user shares a location, update_location is called and a confirmation is sent.
+    Intent resolution is NOT triggered."""
+    message_repo = AsyncMock()
+    message_repo.get_by_external_message_id.return_value = None
+    message_repo.create.return_value = make_saved_message("📍 Ubicación compartida")
+
+    user_repo = AsyncMock()
+    existing_user = make_user()
+    user_repo.get_by_external_id.return_value = existing_user
+    user_repo.update_location.return_value = existing_user
+
+    intent_resolver = AsyncMock()
+    messaging = AsyncMock()
+
+    uc = build_use_case(
+        message_repo=message_repo, user_repo=user_repo, messaging=messaging,
+        intent_resolver=intent_resolver,
+    )
+
+    location_msg = IncomingMessage(
+        channel=MessageChannel.TELEGRAM,
+        sender_id="52155500001",
+        sender_name="Test User",
+        text="📍 Ubicación compartida",
+        external_message_id="loc-001",
+        latitude=19.4326,
+        longitude=-99.1332,
+    )
+    await uc.handle(location_msg)
+
+    # Location must be saved
+    user_repo.update_location.assert_awaited_once_with(existing_user.id, 19.4326, -99.1332)
+    # Confirmation sent
+    messaging.send_message.assert_awaited_once()
+    sent_text = messaging.send_message.call_args[0][1]
+    assert "Ubicación recibida" in sent_text
+    # Intent resolver must NOT be called (early return)
+    intent_resolver.resolve.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_product_search_uses_location_when_available():
+    """When user has last_latitude and last_longitude, search_semantic_near is used."""
+    message_repo = AsyncMock()
+    message_repo.get_by_external_message_id.return_value = None
+    message_repo.create.return_value = make_saved_message("quiero jugo verde")
+    # Need > 1 messages so the product search triggers
+    message_repo.get_last_messages.return_value = [
+        MagicMock(model_dump=MagicMock(return_value={})),
+        MagicMock(model_dump=MagicMock(return_value={})),
+    ]
+
+    user_with_location = make_user()
+    user_with_location.last_latitude = 19.4326
+    user_with_location.last_longitude = -99.1332
+
+    user_repo = AsyncMock()
+    user_repo.get_by_external_id.return_value = user_with_location
+
+    intent_resolver = AsyncMock()
+    intent_resolver.resolve.return_value = intent_models.IntentResult(
+        intent="Order food", confidence=0.9, response_text="¡Claro!"
+    )
+
+    product_repo = AsyncMock()
+    product_repo.search_semantic_near.return_value = []
+    product_repo.search_semantic.return_value = []
+
+    embedding_service = AsyncMock()
+    embedding_service.generate_embedding.return_value = [0.1] * 768
+
+    messaging = AsyncMock()
+
+    uc = build_use_case(
+        message_repo=message_repo, user_repo=user_repo, messaging=messaging,
+        intent_resolver=intent_resolver, product_repo=product_repo,
+        embedding_service=embedding_service,
+    )
+
+    await uc.handle(make_incoming(text="quiero jugo verde"))
+
+    # search_semantic_near was called (geo-filtered)
+    product_repo.search_semantic_near.assert_awaited_once()
+    call_kwargs = product_repo.search_semantic_near.call_args
+    # Verify the latitude/longitude were passed
+    assert call_kwargs.kwargs["latitude"] == 19.4326
+    assert call_kwargs.kwargs["longitude"] == -99.1332

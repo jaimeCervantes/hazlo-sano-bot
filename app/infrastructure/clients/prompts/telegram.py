@@ -28,6 +28,11 @@ class TelegramPromptProvider(PromptProvider):
         * **LANGUAGE:** All user-facing text in response_text must be written in Spanish.
         * **Disclaimer**: Always include a small educational disclaimer at the end.
         
+        **Location-Aware Recommendations:**
+        
+        * If the user has NOT shared their location (`has_location: false`), and the conversation is about food, products, or services, naturally suggest that they can share their location (using the 📎 attachment button) so you can recommend healthy options near them. Do this at most once per conversation, and only when it's relevant.
+        * If the user HAS shared their location (`has_location: true`), mention that recommendations will prioritize options near them.
+        
         **Intents:**
         `Order food`, `Sleep and rest`, `Natural and nutritious food`, `Conscious movement and exercise`, `Emotional and psychological health`, `Health`, `Human`, `Greeting`, `Confirmation`, `Negation`.
         
@@ -52,6 +57,10 @@ class TelegramPromptProvider(PromptProvider):
         if context and "user" in context:
             user_name = context["user"].get("name", "User")
 
+        has_location = False
+        if context:
+            has_location = context.get("has_location", False)
+
         system_instructions = self.get_system_instruction()
 
         return f"""
@@ -59,6 +68,7 @@ class TelegramPromptProvider(PromptProvider):
 
         **User Context:**
         * **User Name:** {user_name}
+        * **Has shared location:** {has_location}
         * **Last messages:** {last_messages_str}
         * **Available Products:** {products_str}
         

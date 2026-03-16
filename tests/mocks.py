@@ -1,5 +1,6 @@
+import uuid
 from typing import Optional, List, Dict
-from datetime import datetime
+from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 from app.domain.ports import repositories as ports
 from app.domain.ports import services as service_ports
@@ -27,6 +28,15 @@ class InMemoryUserRepository(ports.UserRepository):
         self.users[user.external_id] = new_user
         self.current_id += 1
         return new_user
+
+    async def update_location(self, user_id: uuid.UUID, latitude: float, longitude: float) -> user_models.User:
+        for u in self.users.values():
+            if u.id == user_id:
+                u.last_latitude = latitude
+                u.last_longitude = longitude
+                u.location_updated_at = datetime.now(timezone.utc)
+                return u
+        raise ValueError(f"User with id {user_id} not found")
 
 
 class InMemoryMessageRepository(ports.MessageRepository):

@@ -16,6 +16,11 @@ class UserRepository(ABC):
     async def create(self, user: UserBase) -> User:
         pass
 
+    @abstractmethod
+    async def update_location(self, user_id: uuid.UUID, latitude: float, longitude: float) -> User:
+        """Persist the user's last known geographic coordinates."""
+        pass
+
 class MessageRepository(ABC):
     @abstractmethod
     async def create(self, message: MessageBase) -> Message:
@@ -70,6 +75,14 @@ class ProductRepository(ABC):
     @abstractmethod
     async def search_semantic(self, embedding: List[float], limit: int = 5, threshold: Optional[float] = None) -> List[Product]:
         """Search products using vector similarity."""
+        pass
+
+    @abstractmethod
+    async def search_semantic_near(
+        self, embedding: List[float], latitude: float, longitude: float,
+        radius_m: int = 10000, limit: int = 5, threshold: Optional[float] = None
+    ) -> List[Product]:
+        """Search products using vector similarity, filtered to sellers with branches within radius_m metres."""
         pass
 
 class AiTrainingLogRepository(ABC):
