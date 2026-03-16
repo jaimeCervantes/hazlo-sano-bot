@@ -25,7 +25,7 @@ async def test_telegram_send_message_uses_markdown_v2(mock_async_client_class):
     args, kwargs = mock_client_instance.post.call_args
     payload = kwargs["json"]
     assert payload["parse_mode"] == "MarkdownV2"
-    assert payload["text"] == "Hello World!"
+    assert payload["text"] == "Hello World\\!"
 
 @pytest.mark.asyncio
 @patch("app.infrastructure.clients.telegram.httpx.AsyncClient")
@@ -57,7 +57,7 @@ async def test_telegram_send_product_message_escapes_content(mock_async_client_c
     # Check escaping for MarkdownV2
     assert "Special Product\\!" in caption
     assert "Great\\. Amazing\\-Deal" in caption
-    assert "Precio: \\$99.99" in caption
+    assert "$99\\.99" in caption
 
 @pytest.mark.asyncio
 async def test_telegram_typing_indicator_lifecycle():

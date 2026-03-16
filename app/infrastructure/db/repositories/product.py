@@ -23,7 +23,8 @@ class PostgresProductRepository(repositories.ProductRepository):
             sub_category=p.sub_category,
             tags=p.tags or [],
             metadata=p.metadata_info or {},
-            embedding=p.embedding
+            embedding=p.embedding,
+            seller_id=p.seller_id
         )
 
     async def get_all(self) -> List[domain_models.Product]:
@@ -64,7 +65,8 @@ class PostgresProductRepository(repositories.ProductRepository):
             sub_category=product.sub_category,
             tags=product.tags,
             metadata_info=product.metadata,
-            embedding=product.embedding
+            embedding=product.embedding,
+            seller_id=product.seller_id
         )
         self.session.add(db_product)
         await self.session.flush()
@@ -87,6 +89,7 @@ class PostgresProductRepository(repositories.ProductRepository):
             db_product.tags = product.tags
             db_product.metadata_info = product.metadata
             db_product.embedding = product.embedding
+            db_product.seller_id = product.seller_id
             await self.session.flush()
             return self._to_domain(db_product)
         raise ValueError(f"Product with id {product.id} not found")

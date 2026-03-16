@@ -8,3 +8,5 @@ python-dotenv
 alembic
 google-genai
 pgvector
+geoalchemy2
+shapely

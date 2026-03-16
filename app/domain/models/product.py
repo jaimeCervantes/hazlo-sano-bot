@@ -14,6 +14,7 @@ class ProductBase(BaseModel):
     tags: List[str] = Field(default_factory=list)  # e.g., ["organic", "cardio", "morning"]
     metadata: Dict[str, Any] = Field(default_factory=dict)  # Flexible field for additional info
     embedding: Optional[List[float]] = None  # Semantic representation (e.g., from Gemini)
+    seller_id: Optional[uuid.UUID] = None
 
 class Product(ProductBase):
     id: uuid.UUID

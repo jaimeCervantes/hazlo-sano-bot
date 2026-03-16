@@ -1,3 +1,21 @@
-id,name,price,description,category,sub_category,image_url,product_url,tags
-1,Jugo Verde,65.00,Jugo verde natural desintoxicante.,Alimentación,Jugos,,https://wa.me/c/5212781126948,"verde,salud,detox"
-2,Ensalada Quinoa,110.00,Ensalada con proteína vegetal.,Alimentación,Comidas,,https://wa.me/c/5212781126948,"vegan,proteina,comida"
+id,seller_id,name,price,description,category,sub_category,image_url,product_url,tags
+52216e91-886d-55e1-872e-06ea8fbcb933,05bea858-88d0-4ff3-a531-3d82a7ad6fcc,Pechuga a la naranja,105.00,"Proteína magra para recuperación muscular y Grasas Buenas
++ Pan de masa madre con crema de cacahuate y fruta
++ Super Bowl de 18 ingredientes (Proteína vegetal, ligero y súper nutritivo. 18 ingredientes para tu microbiota, tu segundo cerebro.
+INGREDIENTES: Nuez, almendras, arándanos, fresa, espinacas, lechuga, aguacate, zanahoria, pepino, jícama, jitomate, cebolla, manzana, uva, queso, ajonjolí negro, arroz integral, frijoles hervidos o refritos.
+Y el aderezo de tu preferencia).
+Aderezos artesanales/caseros:
+- Dorado
+- Vinagreta balsámica,
+- Ranch",Alimentación,Comidas,https://storage.googleapis.com/products_and_services/images/00-2-pechuga-a-la-naranja.jpeg,,"vegetales,frutos secos,fruta,fresa,uva,arroz,frijol"
+6457313a-9694-5506-8c90-9f1504930263,05bea858-88d0-4ff3-a531-3d82a7ad6fcc,Pechuga asada,105.00,"Proteína magra para recuperación muscular y Grasas Buenas
++ Pan de masa madre con crema de cacahuate y fruta
++ Super Bowl de 18 ingredientes (Proteína vegetal, ligero y súper nutritivo. 18 ingredientes para tu microbiota, tu segundo cerebro.
+INGREDIENTES: Nuez, almendras, arándanos, fresa, espinacas, lechuga, aguacate, zanahoria, pepino, jícama, jitomate, cebolla, manzana, uva, queso, ajonjolí negro, arroz integral, frijoles hervidos o refritos.
+Y el aderezo de tu preferencia).
+Aderezos artesanales/caseros:
+- Dorado
+- Vinagreta balsámica,
+- Ranch",Alimentación,Comidas,https://storage.googleapis.com/products_and_services/images/pechuga-asada.png,https://wa.me/p/25399356093059170/5212781126948,"proteína,Proteína magra,vegetales,frutos secos,fruta,fresa,uva,arroz,frijol"
+1,05bea858-88d0-4ff3-a531-3d82a7ad6fcc,Jugo Verde,65.00,Jugo verde natural desintoxicante.,Alimentación,Jugos,,https://wa.me/c/5212781126948,"verde,salud,detox"
+2,05bea858-88d0-4ff3-a531-3d82a7ad6fcc,Ensalada Quinoa,110.00,Ensalada con proteína vegetal.,Alimentación,Comidas,,https://wa.me/c/5212781126948,"vegan,proteina,comida"

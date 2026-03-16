@@ -31,6 +31,7 @@ class TelegramClient(MessagingService):
         return escaped
 
     async def send_message(self, to: str, content: str) -> bool:
+        # safe_content = self._escape_markdown_v2(content)
         data = {
             "chat_id": to,
             "text": content,
@@ -45,12 +46,19 @@ class TelegramClient(MessagingService):
                 logger.debug("Telegram API response [%s]: %s", response.status_code, response.text)
                 response.raise_for_status()
                 return True
+            except httpx.HTTPStatusError:
+                # Fallback: send as plain text without parse_mode
+                logger.warning("MarkdownV2 send failed, retrying as plain text")
+                try:
+                    plain_data = {"chat_id": to, "text": content}
+                    response = await client.post(f"{self.api_url}/sendMessage", json=plain_data)
+                    response.raise_for_status()
+                    return True
+                except httpx.HTTPError as e2:
+                    logger.error("Error sending Telegram message (plain fallback) to %s: %s", to, e2)
+                    return False
             except httpx.HTTPError as e:
                 logger.error("Error sending Telegram message to %s: %s", to, e)
-                try:
-                    logger.error("Response body: %s", response.text)
-                except Exception:
-                    pass
                 logger.error(traceback.format_exc())
                 return False
 
@@ -106,11 +114,12 @@ class TelegramClient(MessagingService):
         # Escape dynamic content for MarkdownV2
         safe_name = self._escape_markdown_v2(product.name)
         safe_description = self._escape_markdown_v2(product.description or "")
+        safe_price = self._escape_markdown_v2(f"${product.price:.2f}")
         
         caption = f"*{safe_name}*\n"
         if safe_description:
             caption += f"{safe_description}\n"
-        caption += f"*Precio: \\${product.price:.2f}*\n"
+        caption += f"*Precio: {safe_price}*\n"
         
         image_url = product.image_url or "https://via.placeholder.com/400x400.png?text=Producto"
         
@@ -136,7 +145,24 @@ class TelegramClient(MessagingService):
                 logger.debug("Telegram API photo response [%s]: %s", response.status_code, response.text)
                 response.raise_for_status()
                 return True
+            except httpx.HTTPStatusError:
+                # Fallback: send photo without parse_mode
+                logger.warning("MarkdownV2 photo send failed, retrying without parse_mode")
+                try:
+                    plain_caption = f"{product.name}\n"
+                    if product.description:
+                        plain_caption += f"{product.description}\n"
+                    plain_caption += f"Precio: ${product.price:.2f}\n"
+                    plain_data = {"chat_id": to, "photo": image_url, "caption": plain_caption}
+                    if product.product_url:
+                        plain_data["reply_markup"] = data.get("reply_markup")
+                    response = await client.post(f"{self.api_url}/sendPhoto", json=plain_data)
+                    response.raise_for_status()
+                    return True
+                except httpx.HTTPError as e2:
+                    logger.error("Error sending Telegram photo (plain fallback): %s", e2)
+                    return False
             except httpx.HTTPError as e:
                 logger.error("Error sending Telegram photo message: %s", e)
-                # Fallback to text if photo fails
-                return await self.send_message(to, f"{caption}\n{product.product_url or ''}")
+                return await self.send_message(to, f"{product.name}\nPrecio: ${product.price:.2f}\n{product.product_url or ''}")
+

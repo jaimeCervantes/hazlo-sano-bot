@@ -22,28 +22,32 @@ from app.domain.models.product import Product
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+DEFAULT_SELLER_ID = uuid.UUID("05bea858-88d0-4ff3-a531-3d82a7ad6fcc")
+
 INITIAL_PRODUCTS = [
     Product(
-        id=uuid.uuid5(uuid.NAMESPACE_DNS, "hazlo_sano_1"),
-        name="Super Bowl 18 ingredientes",
-        price=80.00,
-        description="""Proteína vegetal, ligero y súper nutritivo.
-18 ingredientes para tu microbiota, tu segundo cerebro.
-INGREDIENTES:
-Nuez, almendras, arándanos, fresa, espinacas, lechuga, aguacate, zanahoria, pepino, jícama, jitomate, cebolla, manzana, uva, queso, ajonjolí negro, arroz integral, frijoles hervidos o refritos.
-Y el aderezo de tu preferencia.
+        id=uuid.uuid5(uuid.NAMESPACE_DNS, "Pechuga a la naranja"),
+        seller_id=DEFAULT_SELLER_ID,
+        name="Pechuga a la naranja",
+        price=105.00,
+        description="""Proteína magra para recuperación muscular y Grasas Buenas
++ Pan de masa madre con crema de cacahuate y fruta
++ Super Bowl de 18 ingredientes (Proteína vegetal, ligero y súper nutritivo. 18 ingredientes para tu microbiota, tu segundo cerebro.
+INGREDIENTES: Nuez, almendras, arándanos, fresa, espinacas, lechuga, aguacate, zanahoria, pepino, jícama, jitomate, cebolla, manzana, uva, queso, ajonjolí negro, arroz integral, frijoles hervidos o refritos.
+Y el aderezo de tu preferencia).
 Aderezos artesanales/caseros:
 - Dorado
-- Vinagreta balsámica
+- Vinagreta balsámica,
 - Ranch
         """,
         category="Alimentación",
-        sub_category="Ensaladas",
+        sub_category="Comidas",
         image_url="https://storage.googleapis.com/products_and_services/images/00-2-pechuga-a-la-naranja.jpeg",
         tags=["vegetales", "frutos secos", "fruta", "fresa", "uva", "arroz", "frijol"]
     ),
     Product(
-        id=uuid.uuid5(uuid.NAMESPACE_DNS, "hazlo_sano_2"),
+        id=uuid.uuid5(uuid.NAMESPACE_DNS, "Pechuga asada"),
+        seller_id=DEFAULT_SELLER_ID,
         name="Pechuga asada",
         price=105.00,
         description="""Proteína magra para recuperación muscular y Grasas Buenas
@@ -58,7 +62,7 @@ Aderezos artesanales/caseros:
         """,
         category="Alimentación",
         sub_category="Comidas",
-        image_url="https://storage.googleapis.com/products_and_services/images/00-4-r.jpeg",
+        image_url="https://storage.googleapis.com/products_and_services/images/pechuga-asada.png",
         product_url="https://wa.me/p/25399356093059170/5212781126948",
         tags=["proteína", "Proteína magra", "vegetales", "frutos secos", "fruta", "fresa", "uva", "arroz", "frijol"]
     ),
@@ -91,8 +95,17 @@ def parse_csv(file_path: str) -> List[Product]:
             # Generate a deterministic UUID from the row name for idempotent seeding
             product_id = uuid.uuid5(uuid.NAMESPACE_DNS, row['name'])
 
+            # Handle seller_id
+            seller_id_raw = row.get('seller_id')
+            try:
+                seller_id = uuid.UUID(seller_id_raw) if seller_id_raw else DEFAULT_SELLER_ID
+            except ValueError:
+                logger.warning(f"Invalid seller_id {seller_id_raw} for product {row['name']}, using default")
+                seller_id = DEFAULT_SELLER_ID
+
             product = Product(
                 id=product_id,
+                seller_id=seller_id,
                 name=row.get('name'),
                 price=price,
                 description=row.get('description') or None,
