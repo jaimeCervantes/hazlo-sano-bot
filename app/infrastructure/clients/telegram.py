@@ -230,8 +230,7 @@ class TelegramClient(MessagingService):
         safe_name = self._escape_markdown_v2(product.name)
         safe_description = self._escape_markdown_v2(product.description or "")
         safe_price = self._escape_markdown_v2(f"${product.price:.2f}")
-        
-        caption = f"*{safe_name}*\n"
+        caption = f"Según lo que buscas, estas opción podría gustarte:\n*{safe_name}*\n"
         if safe_description:
             caption += f"{safe_description}\n"
         caption += f"*Precio: {safe_price}*\n"
