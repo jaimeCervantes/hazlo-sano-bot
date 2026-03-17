@@ -58,6 +58,7 @@ class PostgresProductRepository(repositories.ProductRepository):
 
     async def create(self, product: domain_models.Product) -> domain_models.Product:
         db_product = db_models.Product(
+            id=product.id,
             name=product.name,
             price=product.price,
             is_available=product.is_available,
