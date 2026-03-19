@@ -1,14 +1,16 @@
 import uuid
-from typing import Optional
-from pydantic import BaseModel
 from datetime import datetime
 
+from pydantic import BaseModel
+
+
 class UserBase(BaseModel):
-    external_id: str          # phone for WA/Telegram, user ID string for Instagram/Messenger
-    name: Optional[str] = None
-    last_latitude: Optional[float] = None
-    last_longitude: Optional[float] = None
-    location_updated_at: Optional[datetime] = None
+    external_id: str  # phone for WA/Telegram, user ID string for Instagram/Messenger
+    name: str | None = None
+    last_latitude: float | None = None
+    last_longitude: float | None = None
+    location_updated_at: datetime | None = None
+
 
 class User(UserBase):
     id: uuid.UUID

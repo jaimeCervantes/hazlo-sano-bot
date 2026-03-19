@@ -1,71 +1,77 @@
-import logging
 import json
+import logging
 import re
 import time
 import uuid
-import unicodedata
-from google import genai
-from typing import Optional, Dict, Any
 from datetime import datetime
+from typing import Any
 
-from app.domain.ports.services import IntentResolver, PromptProvider
-from app.domain.ports.repositories import AiTrainingLogRepository
-from app.domain.models.intent import IntentResult
+from google import genai
+
 from app.domain.models.ai_log import AiTrainingLog
-from app.infrastructure.intents_dicts import _INTENT_KEYWORDS, _INTENT_RESPONSES, _DEFAULT_RESPONSE
+from app.domain.models.intent import IntentResult
+from app.domain.ports.repositories import AiTrainingLogRepository
+from app.domain.ports.services import IntentResolver, PromptProvider
+from app.infrastructure.intents_dicts import _DEFAULT_RESPONSE, _INTENT_KEYWORDS, _INTENT_RESPONSES
 
 logger = logging.getLogger(__name__)
 
 # Valid JSON escape characters (after the backslash)
-_VALID_JSON_ESCAPES = set('"\\\/bfnrtu')
+_VALID_JSON_ESCAPES = set('"\\\\/bfnrtu')
+
 
 def _sanitize_json(raw: str) -> str:
     """Remove invalid backslash-escapes that Gemini sometimes emits (e.g. MarkdownV2 \\. \\! \\-)."""
+
     def _fix(match: re.Match) -> str:
         char_after = match.group(1)
         if char_after in _VALID_JSON_ESCAPES:
             return match.group(0)  # keep valid escapes
         return char_after  # drop the backslash
-    return re.sub(r'\\(.)', _fix, raw)
+
+    return re.sub(r"\\(.)", _fix, raw)
+
 
 class GeminiIntentResolver(IntentResolver):
-    def __init__(self, api_key: str, prompt_provider: PromptProvider, ai_training_log_repo: Optional[AiTrainingLogRepository] = None):
+    def __init__(
+        self, api_key: str, prompt_provider: PromptProvider, ai_training_log_repo: AiTrainingLogRepository | None = None
+    ):
         self.client = genai.Client(api_key=api_key)
         self.prompt_provider = prompt_provider
         self.ai_training_log_repo = ai_training_log_repo
-        self.model_name = 'gemini-flash-latest'
+        self.model_name = "gemini-flash-latest"
 
-    async def resolve(self, text: str, context: Optional[Dict[str, Any]] = None) -> IntentResult:
+    async def resolve(self, text: str, context: dict[str, Any] | None = None) -> IntentResult:
         start_time = time.time()
         prompt = self.prompt_provider.build_prompt(text, context)
         response_json = {}
         tokens_used = 0
         response_text = ""
-        
+
         try:
             response = await self.client.aio.models.generate_content(
                 model=self.model_name,
                 contents=prompt,
                 config={
-                    'response_mime_type': 'application/json',
-                }
+                    "response_mime_type": "application/json",
+                },
             )
-            
+
             response_json = json.loads(_sanitize_json(response.text))
             response_text = response_json.get("response_text", "")
-            
-            if hasattr(response, 'usage_metadata'):
-                tokens_used = getattr(response.usage_metadata, 'total_token_count', 0)
+
+            if hasattr(response, "usage_metadata"):
+                tokens_used = getattr(response.usage_metadata, "total_token_count", 0)
 
             result = IntentResult(
                 intent=response_json.get("intent", "unknown"),
                 confidence=response_json.get("confidence", 0.0),
                 entities=response_json.get("entities", {}),
-                response_text=response_text
+                response_text=response_text,
             )
-            
+
             latency = int((time.time() - start_time) * 1000)
-            
+
             if self.ai_training_log_repo:
                 user_id = context.get("user_id") if context else None
                 log_entry = AiTrainingLog(
@@ -78,7 +84,7 @@ class GeminiIntentResolver(IntentResolver):
                     response_text=response_text,
                     latency_ms=latency,
                     tokens_used=tokens_used,
-                    created_at=datetime.now()
+                    created_at=datetime.now(),
                 )
                 await self.ai_training_log_repo.create(log_entry)
 
@@ -91,20 +97,12 @@ class GeminiIntentResolver(IntentResolver):
 class StubIntentResolver(IntentResolver):
     """Keyword-based intent resolver (Fallback)."""
 
-    async def resolve(self, text: str, context: Optional[Dict[str, Any]] = None) -> IntentResult:
+    async def resolve(self, text: str, context: dict[str, Any] | None = None) -> IntentResult:
         normalised = _normalise(text)
 
         for intent, keywords in _INTENT_KEYWORDS.items():
             for keyword in keywords:
                 if keyword in normalised:
-                    return IntentResult(
-                        intent=intent,
-                        confidence=1.0,
-                        response_text=_INTENT_RESPONSES[intent]
-                    )
+                    return IntentResult(intent=intent, confidence=1.0, response_text=_INTENT_RESPONSES[intent])
 
-        return IntentResult(
-            intent="unknown",
-            confidence=0.0,
-            response_text=_DEFAULT_RESPONSE
-        )
+        return IntentResult(intent="unknown", confidence=0.0, response_text=_DEFAULT_RESPONSE)

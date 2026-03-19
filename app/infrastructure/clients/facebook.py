@@ -1,12 +1,15 @@
-"""Facebook messaging client for sending messages.
-"""
+"""Facebook messaging client for sending messages."""
+
+import contextlib
 import logging
-import httpx
 import traceback
-from typing import Optional
+
+import httpx
+
 from app.domain.ports.services import MessagingService
 
 logger = logging.getLogger(__name__)
+
 
 class FacebookClient(MessagingService):
     def __init__(self, page_access_token: str, page_id: str):
@@ -37,20 +40,15 @@ class FacebookClient(MessagingService):
                 return True
             except httpx.HTTPError as e:
                 logger.error("Error sending Facebook message to %s: %s", to, e)
-                try:
+                with contextlib.suppress(Exception):
                     logger.error("Response body: %s", response.text)
-                except Exception:
-                    pass
                 logger.error(traceback.format_exc())
                 return False
 
-    async def start_typing_indicator(self, to: str, message_id: Optional[str] = None) -> None:
+    async def start_typing_indicator(self, to: str, message_id: str | None = None) -> None:
         # Facebook uses sender_action for typing indicators
-        data = {
-            "recipient": {"id": to},
-            "sender_action": "typing_on"
-        }
-     
+        data = {"recipient": {"id": to}, "sender_action": "typing_on"}
+
         async with httpx.AsyncClient() as client:
             try:
                 response = await client.post(self.api_url, headers=self.headers, json=data)
@@ -58,12 +56,9 @@ class FacebookClient(MessagingService):
             except httpx.HTTPError as e:
                 logger.error("Error sending Facebook typing_on: %s", e)
 
-    async def stop_typing_indicator(self, to: str, message_id: Optional[str] = None) -> None:
-        data = {
-            "recipient": {"id": to},
-            "sender_action": "typing_off"
-        }
-     
+    async def stop_typing_indicator(self, to: str, message_id: str | None = None) -> None:
+        data = {"recipient": {"id": to}, "sender_action": "typing_off"}
+
         async with httpx.AsyncClient() as client:
             try:
                 response = await client.post(self.api_url, headers=self.headers, json=data)
@@ -97,20 +92,14 @@ class FacebookClient(MessagingService):
                                 "default_action": {
                                     "type": "web_url",
                                     "url": product_url,
-                                    "webview_height_ratio": "tall"
+                                    "webview_height_ratio": "tall",
                                 },
-                                "buttons": [
-                                    {
-                                        "type": "web_url",
-                                        "url": product_url,
-                                        "title": "Ver detalles"
-                                    }
-                                ]
+                                "buttons": [{"type": "web_url", "url": product_url, "title": "Ver detalles"}],
                             }
-                        ]
-                    }
+                        ],
+                    },
                 }
-            }
+            },
         }
 
         logger.debug("Sending Facebook product message to %s with payload: %s", to, data)
@@ -123,9 +112,7 @@ class FacebookClient(MessagingService):
                 return True
             except httpx.HTTPError as e:
                 logger.error("Error sending Facebook product message to %s: %s", to, e)
-                try:
+                with contextlib.suppress(Exception):
                     logger.error("Response body: %s", response.text)
-                except Exception:
-                    pass
                 logger.error(traceback.format_exc())
                 return False

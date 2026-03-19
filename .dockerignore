@@ -6,6 +6,8 @@ __pycache__
 env/
 venv/
 .venv/
+.uv-cache/
+.uv-python/
 pip-log.txt
 pip-delete-this-directory.txt
 .toast
@@ -15,5 +17,8 @@ pip-delete-this-directory.txt
 .vscode
 .git
 .env
+.env.*
 *.db
 alembic/versions/*.pyc
+tests/
+features/

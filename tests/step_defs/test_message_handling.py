@@ -1,6 +1,6 @@
-from pytest_bdd import scenarios, given, when, then, parsers
+from pytest_bdd import given, parsers, scenarios, then, when
 
-scenarios('../features/message_handling.feature')
+scenarios("../features/message_handling.feature")
 
 
 @given("the bot is running")
@@ -12,30 +12,38 @@ def bot_running(client):
 def send_message(client, message_content):
     payload = {
         "object": "whatsapp_business_account",
-        "entry": [{
-            "id": "123456789",
-            "changes": [{
-                "value": {
-                    "messaging_product": "whatsapp",
-                    "metadata": {
-                        "display_phone_number": "1234567890",
-                        "phone_number_id": "1234567890",
-                    },
-                    "contacts": [{
-                        "profile": {"name": "Test User"},
-                        "wa_id": "5215555555555",
-                    }],
-                    "messages": [{
-                        "from": "5215555555555",
-                        "id": "wamid.HBgM...",
-                        "timestamp": "1620000000",
-                        "text": {"body": message_content},
-                        "type": "text",
-                    }],
-                },
-                "field": "messages",
-            }],
-        }],
+        "entry": [
+            {
+                "id": "123456789",
+                "changes": [
+                    {
+                        "value": {
+                            "messaging_product": "whatsapp",
+                            "metadata": {
+                                "display_phone_number": "1234567890",
+                                "phone_number_id": "1234567890",
+                            },
+                            "contacts": [
+                                {
+                                    "profile": {"name": "Test User"},
+                                    "wa_id": "5215555555555",
+                                }
+                            ],
+                            "messages": [
+                                {
+                                    "from": "5215555555555",
+                                    "id": "wamid.HBgM...",
+                                    "timestamp": "1620000000",
+                                    "text": {"body": message_content},
+                                    "type": "text",
+                                }
+                            ],
+                        },
+                        "field": "messages",
+                    }
+                ],
+            }
+        ],
     }
     response = client.post("/api/v1/whatsapp/webhook", json=payload)
     # Store response for subsequent steps

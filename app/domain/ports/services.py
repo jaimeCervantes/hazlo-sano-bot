@@ -1,6 +1,8 @@
 from abc import ABC, abstractmethod
-from typing import Optional, Dict, Any, List
+from typing import Any
+
 from app.domain.models.intent import IntentResult
+
 
 class MessagingService(ABC):
     @abstractmethod
@@ -13,9 +15,9 @@ class MessagingService(ABC):
         pass
 
     @abstractmethod
-    async def start_typing_indicator(self, to: str, message_id: Optional[str] = None) -> None:
+    async def start_typing_indicator(self, to: str, message_id: str | None = None) -> None:
         """Starts showing a typing indicator to the user.
-        
+
         Args:
             to: The recipient ID.
             message_id: Optional platform-specific message ID.
@@ -23,23 +25,26 @@ class MessagingService(ABC):
         pass
 
     @abstractmethod
-    async def stop_typing_indicator(self, to: str, message_id: Optional[str] = None) -> None:
+    async def stop_typing_indicator(self, to: str, message_id: str | None = None) -> None:
         """Stops showing the typing indicator to the user.
-        
+
         Args:
             to: The recipient ID.
             message_id: Optional platform-specific message ID.
         """
         pass
+
 
 # Alias for backwards compatibility with any existing direct references
 WhatsAppService = MessagingService
 
+
 class IntentResolver(ABC):
     @abstractmethod
-    async def resolve(self, text: str, context: Optional[Dict[str, Any]] = None) -> IntentResult:
+    async def resolve(self, text: str, context: dict[str, Any] | None = None) -> IntentResult:
         """Resolve user intent and return a structured result."""
         pass
+
 
 class PromptProvider(ABC):
     @abstractmethod
@@ -48,12 +53,13 @@ class PromptProvider(ABC):
         pass
 
     @abstractmethod
-    def build_prompt(self, text: str, context: Optional[Dict[str, Any]] = None) -> str:
+    def build_prompt(self, text: str, context: dict[str, Any] | None = None) -> str:
         """Build the dynamic user-specific prompt content."""
         pass
 
+
 class EmbeddingService(ABC):
     @abstractmethod
-    async def generate_embedding(self, text: str) -> List[float]:
+    async def generate_embedding(self, text: str) -> list[float]:
         """Generate a semantic embedding for the given text."""
         pass

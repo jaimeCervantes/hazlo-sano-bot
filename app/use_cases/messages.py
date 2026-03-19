@@ -1,15 +1,14 @@
 import logging
 import time
-from app.domain.ports import repositories, services
-from app.domain.models import user as user_models
+
 from app.domain.models import message as message_models
-from app.domain.models import order as order_models
-from app.domain.models import product as product_models
-from app.domain.models import intent as intent_models
+from app.domain.models import user as user_models
 from app.domain.models.message import IncomingMessage
+from app.domain.ports import repositories, services
 from app.use_cases.orders import OrderUseCases
 
 logger = logging.getLogger(__name__)
+
 
 class MessageUseCases:
     def __init__(
@@ -96,23 +95,28 @@ class MessageUseCases:
 
             response_text = intent_result.response_text or "No entendí, ¿podrías repetir?"
 
-            if intent_result.intent == "Order food":
-                if intent_result.confidence < 0.7:
-                    response_text = (
-                        "No estoy seguro de qué quieres pedir. "
-                        "¿Podrías ser más específico? (e.g. 'Quiero un Jugo Verde')"
-                    )
+            if intent_result.intent == "Order food" and intent_result.confidence < 0.7:
+                response_text = (
+                    "No estoy seguro de qué quieres pedir. ¿Podrías ser más específico? (e.g. 'Quiero un Jugo Verde')"
+                )
 
             # ── Send main text reply ─────────────────────────────────────────
             await self.messaging_service.send_message(msg.sender_id, response_text)
-            
+
             # Check if intent is product/service related OR high confidence matches exist
             product_related_intents = [
-                "Find product or service", "Sleep and rest", "Natural and nutritious food",
-                "Conscious movement and exercise", "Emotional and psychological health"
+                "Find product or service",
+                "Sleep and rest",
+                "Natural and nutritious food",
+                "Conscious movement and exercise",
+                "Emotional and psychological health",
             ]
-        
-            if len(last_messages) > 1 and intent_result.intent in product_related_intents and intent_result.confidence > 0.5:
+
+            if (
+                len(last_messages) > 1
+                and intent_result.intent in product_related_intents
+                and intent_result.confidence > 0.5
+            ):
                 # ── Semantic Search & Rich Multimedia Follow-up ──────────────────
                 # Perform semantic search using user text + intent for clean embeddings.
                 search_query = f"{msg.text}. {intent_result.intent}"
@@ -120,6 +124,7 @@ class MessageUseCases:
 
                 rich_query_embedding = await self.embedding_service.generate_embedding(search_query)
                 from app.core.config import get_settings
+
                 settings = get_settings()
                 threshold = settings.RECOMMENDATION_SEMANTIC_SIMILARITY_THRESHOLD
                 # Threshold of 0.3 means we want a high cosine similarity (> 0.7), we are using 0.4 to be a bit more flexible in matching products/services that may not be an exact match but still relevant to the user's intent and the AI's response.
@@ -133,17 +138,24 @@ class MessageUseCases:
                         longitude=user.last_longitude,
                         radius_m=radius_m,
                         limit=3,
-                        threshold=threshold
+                        threshold=threshold,
                     )
                     # Fallback: if no nearby products, try global search
                     if not recommended_products:
                         logger.info("No nearby products found, falling back to global semantic search.")
-                        recommended_products = await self.product_repo.search_semantic(rich_query_embedding, limit=3, threshold=threshold)
+                        recommended_products = await self.product_repo.search_semantic(
+                            rich_query_embedding, limit=3, threshold=threshold
+                        )
                 else:
-                    recommended_products = await self.product_repo.search_semantic(rich_query_embedding, limit=3, threshold=threshold)
+                    recommended_products = await self.product_repo.search_semantic(
+                        rich_query_embedding, limit=3, threshold=threshold
+                    )
 
                 if recommended_products and len(recommended_products) > 0:
-                    logger.info("Found %d relevant products within threshold, sending rich media messages.", len(recommended_products))
+                    logger.info(
+                        "Found %d relevant products within threshold, sending rich media messages.",
+                        len(recommended_products),
+                    )
                     for prod in recommended_products:
                         await self.messaging_service.send_product_message(msg.sender_id, prod)
                 else:

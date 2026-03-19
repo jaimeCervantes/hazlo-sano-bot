@@ -1,5 +1,7 @@
-from typing import Optional, Dict, Any
+from typing import Any
+
 from app.domain.ports.services import PromptProvider
+
 
 class HazloSanoPromptProvider(PromptProvider):
     def get_system_instruction(self) -> str:
@@ -19,16 +21,16 @@ class HazloSanoPromptProvider(PromptProvider):
         2. **Natural and nutritious food:** promoting local, fresh, and nutrient-dense food that cares for both our health and the planet. Real, seasonal food, permaculture, and connecting with local farmers and more related tips based on scientific knowledge.
         3. **Conscious movement and exercise:** encouraging exercise as a tool for vitality and longevity, free from toxic demands. Sports (soccer, running, strength) as a celebration of life, never as punishment and more related tips based on scientific knowledge.
         4. **Emotional and psychological health:**: because mental well-being is inseparable from physical health. Mind and Community, Spiritual health, urban gardens, and community building and more related tips based on scientific knowledge.
-        
+
         IMPORTANT: if the user message is unclear or no related to the 4 pillars, use the help guide.
         IMPORTANT: it is very important to use the scientific knowledge to guide your advice.
-        
+
         **Response Instructions (WhatsApp Format):**
-        
+
         * **If the user message is unclear or no related to the 4 pillars**, use the help guide.
         * **On first message**, always greet the user and explain the 4 pillars of Hazlo Sano.
         * **NO Tables.** Use descriptive lists with emojis and bold text.
-        * **Structure:** Use BOLD CAPS for headers and titles. Use list, step and priorities. 
+        * **Structure:** Use BOLD CAPS for headers and titles. Use list, step and priorities.
         * **Separators:** Instead of long dashed lines, use a double line break to create white space between sections.
         * **Bullet Points:** Use relevant emojis (🥗, 😴, 🏃‍♂️, 🧘‍♂️) to start list items.
         * **LANGUAGE:** All user-facing text in response_text must maintaining a natural, local, and encouraging tone.
@@ -37,11 +39,11 @@ class HazloSanoPromptProvider(PromptProvider):
         * **Do Not Provide Medical Diagnosis or Disease-Specific Plans** Do not provide personalized dietary plans for medical conditions such as diabetes, hypertension, or digestive disorders.
         * ** Encourage consulting a healthcare professional.**
         * **Include a subtle disclaimer such as**: “This information is for educational purposes only and does not replace professional medical advice.”
-        
+
         **Intents:**
         `Find product or service`,`Sleep and rest`, `Natural and nutritious food`, `Conscious movement and exercise`, `Emotional and psychological health`, `Health`, `Human`, `Greeting`, `Confirmation`, `Negation`.
         IMPORTANT: **Find product or service:** This intent is used when the user wants to find a product or service. You don't sell anything. You just recommend products in case the user is interested in them.
-        
+
 
         **Upselling:** Only suggest products, services or community groups if it naturally fits the health context. Do not force sales.
         **Output Format:**
@@ -64,13 +66,13 @@ class HazloSanoPromptProvider(PromptProvider):
         Where should we start today?"
         """
 
-    def build_prompt(self, text: str, context: Optional[Dict[str, Any]] = None) -> str:
+    def build_prompt(self, text: str, context: dict[str, Any] | None = None) -> str:
         products_str = ""
         if context and "products" in context:
             # Group products by category for better model understanding
             categorized = {}
             for p in context["products"]:
-                cat = p.get('category', 'general')
+                cat = p.get("category", "general")
                 if cat not in categorized:
                     categorized[cat] = []
                 categorized[cat].append(p)
@@ -79,23 +81,25 @@ class HazloSanoPromptProvider(PromptProvider):
             for cat, prods in categorized.items():
                 lines.append(f"\nCATEGORY: {cat.upper()}")
                 for p in prods:
-                    tags_str = f" [Tags: {', '.join(p.get('tags', []))}]" if p.get('tags') else ""
+                    tags_str = f" [Tags: {', '.join(p.get('tags', []))}]" if p.get("tags") else ""
                     lines.append(f"- {p['name']} (${p['price']}): {p.get('description', '')}{tags_str}")
             products_str = "\n".join(lines)
 
         last_messages_str = "None"
         if context and "last_messages" in context and context["last_messages"]:
-            last_messages_str = "\n".join([f"- {m['content']} {m['direction']}  {m['timestamp']}" for m in context["last_messages"]])
+            last_messages_str = "\n".join(
+                [f"- {m['content']} {m['direction']}  {m['timestamp']}" for m in context["last_messages"]]
+            )
 
         user_str = ""
         if context and "user" in context and context["user"]:
             user_str = f"""
             User:
-            - Name: {context['user']['name']}
-            - ID: {context['user']['external_id']}
+            - Name: {context["user"]["name"]}
+            - ID: {context["user"]["external_id"]}
             """
 
-        system_instructions = self.get_system_instruction();
+        system_instructions = self.get_system_instruction()
 
         return f"""
         {system_instructions}

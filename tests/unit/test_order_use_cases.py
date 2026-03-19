@@ -8,16 +8,18 @@ Covers all branches of the order-handling logic:
 - Incrementing quantity of an item already in the order
 - Total calculation
 """
+
 import uuid
-import pytest
 from datetime import datetime
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock
+
+import pytest
+
+from app.domain.models import intent as intent_models
 from app.domain.models import order as order_models
 from app.domain.models import product as product_models
-from app.domain.models import intent as intent_models
 from app.domain.models import user as user_models
 from app.use_cases.orders import OrderUseCases
-
 
 # ── Fixtures ──────────────────────────────────────────────────────────────────
 
@@ -25,6 +27,7 @@ TEST_USER_ID = uuid.uuid4()
 TEST_ORDER_ID = uuid.uuid4()
 TEST_PRODUCT_ID_1 = uuid.uuid4()
 TEST_PRODUCT_ID_2 = uuid.uuid4()
+
 
 def make_user():
     return user_models.User(id=TEST_USER_ID, external_id="5215550001", name="Test", created_at=datetime.now())
@@ -39,8 +42,12 @@ def make_products():
 
 def make_empty_order(user_id=None):
     return order_models.Order(
-        id=TEST_ORDER_ID, user_id=user_id or TEST_USER_ID, items=[], total=0.0,
-        status=order_models.OrderStatus.DRAFT, created_at=datetime.now()
+        id=TEST_ORDER_ID,
+        user_id=user_id or TEST_USER_ID,
+        items=[],
+        total=0.0,
+        status=order_models.OrderStatus.DRAFT,
+        created_at=datetime.now(),
     )
 
 
@@ -54,6 +61,7 @@ def make_intent(product_name=None, quantity=1):
 
 
 # ── Tests ─────────────────────────────────────────────────────────────────────
+
 
 @pytest.mark.asyncio
 async def test_no_product_name_in_entities_returns_clarification():
@@ -72,7 +80,7 @@ async def test_product_not_found_in_catalogue():
     intent = make_intent(product_name="Taco Invisible")
     result = await uc.handle_order_intent(make_user(), intent, make_products(), None)
     assert "Taco Invisible" in result
-    assert "Jugo Verde" in result   # shows available products
+    assert "Jugo Verde" in result  # shows available products
     repo.create.assert_not_awaited()
 
 
@@ -95,8 +103,8 @@ async def test_appends_to_existing_order():
     existing_order = make_empty_order()
     uc = OrderUseCases(repo)
     intent = make_intent(product_name="Bowl Detox", quantity=2)
-    result = await uc.handle_order_intent(make_user(), intent, make_products(), active_order=existing_order)
-    repo.create.assert_not_awaited()         # no new order created
+    await uc.handle_order_intent(make_user(), intent, make_products(), active_order=existing_order)
+    repo.create.assert_not_awaited()  # no new order created
     repo.update.assert_awaited_once()
     assert len(existing_order.items) == 1
     assert existing_order.items[0]["quantity"] == 2
@@ -112,8 +120,8 @@ async def test_increments_quantity_for_existing_item():
     uc = OrderUseCases(repo)
     intent = make_intent(product_name="Jugo Verde", quantity=3)
     await uc.handle_order_intent(make_user(), intent, make_products(), active_order=existing_order)
-    assert existing_order.items[0]["quantity"] == 4   # 1 existing + 3 new
-    assert existing_order.total == 200.0              # 4 × $50
+    assert existing_order.items[0]["quantity"] == 4  # 1 existing + 3 new
+    assert existing_order.total == 200.0  # 4 × $50
 
 
 @pytest.mark.asyncio

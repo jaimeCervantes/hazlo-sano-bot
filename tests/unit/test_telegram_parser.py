@@ -1,8 +1,10 @@
-"""Unit tests for Telegram payload parser.
-"""
+"""Unit tests for Telegram payload parser."""
+
 import pytest
-from app.infrastructure.clients.parsers.telegram import TelegramPayloadParser
+
 from app.domain.models.message import MessageChannel
+from app.infrastructure.clients.parsers.telegram import TelegramPayloadParser
+
 
 def test_parse_telegram_text_message():
     payload = {
@@ -15,22 +17,16 @@ def test_parse_telegram_text_message():
                 "first_name": "Test",
                 "last_name": "User",
                 "username": "testuser",
-                "language_code": "en"
+                "language_code": "en",
             },
-            "chat": {
-                "id": 555,
-                "first_name": "Test",
-                "last_name": "User",
-                "username": "testuser",
-                "type": "private"
-            },
+            "chat": {"id": 555, "first_name": "Test", "last_name": "User", "username": "testuser", "type": "private"},
             "date": 1614552000,
-            "text": "Hello bot!"
-        }
+            "text": "Hello bot!",
+        },
     }
-    
+
     msg = TelegramPayloadParser.parse(payload)
-    
+
     assert msg is not None
     assert msg.channel == MessageChannel.TELEGRAM
     assert msg.sender_id == "555"
@@ -38,10 +34,12 @@ def test_parse_telegram_text_message():
     assert msg.text == "Hello bot!"
     assert msg.external_message_id == "123"
 
+
 def test_parse_telegram_invalid_payload():
     payload = {"something": "else"}
     msg = TelegramPayloadParser.parse(payload)
     assert msg is None
+
 
 def test_parse_telegram_no_text():
     payload = {

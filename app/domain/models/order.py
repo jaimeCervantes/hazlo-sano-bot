@@ -1,10 +1,12 @@
 import uuid
-from enum import Enum
-from typing import List, Dict, Any
-from pydantic import BaseModel
 from datetime import datetime
+from enum import StrEnum
+from typing import Any
 
-class OrderStatus(str, Enum):
+from pydantic import BaseModel
+
+
+class OrderStatus(StrEnum):
     DRAFT = "draft"
     PENDING = "pending"
     CONFIRMED = "confirmed"
@@ -13,11 +15,13 @@ class OrderStatus(str, Enum):
     PAID = "paid"
     PREPARING = "preparing"
 
+
 class OrderBase(BaseModel):
     user_id: uuid.UUID
-    items: List[Dict[str, Any]] = []
+    items: list[dict[str, Any]] = []
     total: float = 0.0
     status: OrderStatus = OrderStatus.DRAFT
+
 
 class Order(OrderBase):
     id: uuid.UUID

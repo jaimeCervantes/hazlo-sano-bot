@@ -3,13 +3,14 @@
 Converts a raw Facebook Messenger API webhook payload into the platform-agnostic
 IncomingMessage domain model consumed by MessageUseCases.handle().
 """
-from typing import Optional
+
 from app.domain.models.message import IncomingMessage, MessageChannel
+
 
 class FacebookPayloadParser:
     """Parses a Facebook Messenger API webhook POST body into an IncomingMessage."""
 
-    def parse(self, data: dict) -> Optional[IncomingMessage]:
+    def parse(self, data: dict) -> IncomingMessage | None:
         """Return an IncomingMessage, or None if the payload has no user message
         (e.g. it is a delivery receipt or non-text event).
         """

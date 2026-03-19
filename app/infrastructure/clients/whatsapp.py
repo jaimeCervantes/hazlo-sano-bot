@@ -1,10 +1,13 @@
+import contextlib
 import logging
 import traceback
+
 import httpx
-from typing import Optional
+
 from app.domain.ports.services import WhatsAppService
 
 logger = logging.getLogger(__name__)
+
 
 class WhatsAppClient(WhatsAppService):
     def __init__(self, api_token: str, phone_number_id: str):
@@ -32,15 +35,12 @@ class WhatsAppClient(WhatsAppService):
                 return True
             except httpx.HTTPError as e:
                 logger.error("Error sending WhatsApp message to %s: %s", to, e)
-                try:
+                with contextlib.suppress(BaseException):
                     logger.error("Response body: %s", response.text)
-                except:
-                    pass
                 logger.error(traceback.format_exc())
                 return False
 
-    
-    async def start_typing_indicator(self, to: str, message_id: Optional[str] = None) -> None:
+    async def start_typing_indicator(self, to: str, message_id: str | None = None) -> None:
         if not message_id:
             logger.warning("WhatsApp start_typing_indicator requires a message_id to mark as read.")
             return
@@ -49,11 +49,9 @@ class WhatsAppClient(WhatsAppService):
             "messaging_product": "whatsapp",
             "status": "read",
             "message_id": message_id,
-            "typing_indicator": {
-                "type": "text"
-            }
+            "typing_indicator": {"type": "text"},
         }
-     
+
         async with httpx.AsyncClient() as client:
             try:
                 response = await client.post(self.api_url, headers=self.headers, json=data)
@@ -61,10 +59,9 @@ class WhatsAppClient(WhatsAppService):
             except httpx.HTTPError as e:
                 logger.error("Error sending WhatsApp typing indicator: %s", e)
 
-    async def stop_typing_indicator(self, to: str, message_id: Optional[str] = None) -> None:
+    async def stop_typing_indicator(self, to: str, message_id: str | None = None) -> None:
         """No-op for WhatsApp as it doesn't have a specific 'stop typing' action."""
         pass
-
 
     async def send_product_message(self, to: str, product) -> bool:
         """Sends a rich multimedia message (image + caption) with product details."""
@@ -78,7 +75,7 @@ class WhatsAppClient(WhatsAppService):
             caption += f"\n👉 *Más detalles / Comprar:* {product.product_url}\n"
         else:
             caption += "\n"
-        
+
         # WhatsApp requires a valid URL, so fallback to a placeholder if none is provided
         image_url = product.image_url or "https://via.placeholder.com/400x400.png?text=Producto"
 
@@ -86,10 +83,7 @@ class WhatsAppClient(WhatsAppService):
             "messaging_product": "whatsapp",
             "to": self.format_whatsapp_number(to),
             "type": "image",
-            "image": {
-                "link": image_url,
-                "caption": caption[:1024]
-            }
+            "image": {"link": image_url, "caption": caption[:1024]},
         }
 
         logger.debug("Sending product message to %s with payload: %s", to, data)
@@ -102,10 +96,8 @@ class WhatsAppClient(WhatsAppService):
                 return True
             except httpx.HTTPError as e:
                 logger.error("Error sending WhatsApp product message to %s: %s", to, e)
-                try:
+                with contextlib.suppress(BaseException):
                     logger.error("Response body: %s", response.text)
-                except:
-                    pass
                 logger.error(traceback.format_exc())
                 return False
 

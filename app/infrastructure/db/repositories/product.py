@@ -1,13 +1,16 @@
 import uuid
-from typing import Optional, List
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func as sa_func
+
 from geoalchemy2.types import Geography
-from app.domain.ports import repositories
+from sqlalchemy import func as sa_func
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.domain.models import product as domain_models
+from app.domain.ports import repositories
+from app.infrastructure.db.models import branch as branch_models
 from app.infrastructure.db.models import product as db_models
 from app.infrastructure.db.models import seller as seller_models
-from app.infrastructure.db.models import branch as branch_models
+
 
 class PostgresProductRepository(repositories.ProductRepository):
     def __init__(self, session: AsyncSession):
@@ -27,31 +30,24 @@ class PostgresProductRepository(repositories.ProductRepository):
             tags=p.tags or [],
             metadata=p.metadata_info or {},
             embedding=p.embedding,
-            seller_id=p.seller_id
+            seller_id=p.seller_id,
         )
 
-    async def get_all(self) -> List[domain_models.Product]:
-        result = await self.session.execute(
-            select(db_models.Product).where(db_models.Product.is_available == True)
-        )
+    async def get_all(self) -> list[domain_models.Product]:
+        result = await self.session.execute(select(db_models.Product).where(db_models.Product.is_available))
         db_products = result.scalars().all()
         return [self._to_domain(p) for p in db_products]
 
-    async def get_by_id(self, product_id: uuid.UUID) -> Optional[domain_models.Product]:
-        result = await self.session.execute(
-            select(db_models.Product).where(db_models.Product.id == product_id)
-        )
+    async def get_by_id(self, product_id: uuid.UUID) -> domain_models.Product | None:
+        result = await self.session.execute(select(db_models.Product).where(db_models.Product.id == product_id))
         db_product = result.scalar_one_or_none()
         if db_product:
             return self._to_domain(db_product)
         return None
 
-    async def get_by_category(self, category: str) -> List[domain_models.Product]:
+    async def get_by_category(self, category: str) -> list[domain_models.Product]:
         result = await self.session.execute(
-            select(db_models.Product).where(
-                db_models.Product.category == category,
-                db_models.Product.is_available == True
-            )
+            select(db_models.Product).where(db_models.Product.category == category, db_models.Product.is_available)
         )
         db_products = result.scalars().all()
         return [self._to_domain(p) for p in db_products]
@@ -70,16 +66,14 @@ class PostgresProductRepository(repositories.ProductRepository):
             tags=product.tags,
             metadata_info=product.metadata,
             embedding=product.embedding,
-            seller_id=product.seller_id
+            seller_id=product.seller_id,
         )
         self.session.add(db_product)
         await self.session.flush()
         return self._to_domain(db_product)
 
     async def update(self, product: domain_models.Product) -> domain_models.Product:
-        result = await self.session.execute(
-            select(db_models.Product).where(db_models.Product.id == product.id)
-        )
+        result = await self.session.execute(select(db_models.Product).where(db_models.Product.id == product.id))
         db_product = result.scalar_one_or_none()
         if db_product:
             db_product.name = product.name
@@ -98,23 +92,30 @@ class PostgresProductRepository(repositories.ProductRepository):
             return self._to_domain(db_product)
         raise ValueError(f"Product with id {product.id} not found")
 
-    async def search_semantic(self, embedding: List[float], limit: int = 5, threshold: Optional[float] = None) -> List[domain_models.Product]:
+    async def search_semantic(
+        self, embedding: list[float], limit: int = 5, threshold: float | None = None
+    ) -> list[domain_models.Product]:
         # Using cosine distance (<=> operator in pgvector)
-        stmt = select(db_models.Product).where(db_models.Product.is_available == True)
-        
+        stmt = select(db_models.Product).where(db_models.Product.is_available)
+
         if threshold is not None:
             stmt = stmt.where(db_models.Product.embedding.cosine_distance(embedding) < threshold)
-            
+
         stmt = stmt.order_by(db_models.Product.embedding.cosine_distance(embedding)).limit(limit)
-        
+
         result = await self.session.execute(stmt)
         db_products = result.scalars().all()
         return [self._to_domain(p) for p in db_products]
 
     async def search_semantic_near(
-        self, embedding: List[float], latitude: float, longitude: float,
-        radius_m: int = 10000, limit: int = 5, threshold: Optional[float] = None
-    ) -> List[domain_models.Product]:
+        self,
+        embedding: list[float],
+        latitude: float,
+        longitude: float,
+        radius_m: int = 10000,
+        limit: int = 5,
+        threshold: float | None = None,
+    ) -> list[domain_models.Product]:
         """Filter products to sellers with branches within radius_m, then rank by semantic similarity."""
         user_point = sa_func.ST_MakePoint(longitude, latitude)
 
@@ -124,7 +125,7 @@ class PostgresProductRepository(repositories.ProductRepository):
             .join(seller_models.Seller, db_models.Product.seller_id == seller_models.Seller.id)
             .join(branch_models.Branch, branch_models.Branch.seller_id == seller_models.Seller.id)
             .where(
-                db_models.Product.is_available == True,
+                db_models.Product.is_available,
                 sa_func.ST_DWithin(
                     branch_models.Branch.location,
                     sa_func.cast(user_point, Geography),
@@ -136,10 +137,7 @@ class PostgresProductRepository(repositories.ProductRepository):
         )
 
         # Outer query: filter to nearby products, order by cosine distance
-        stmt = (
-            select(db_models.Product)
-            .where(db_models.Product.id.in_(select(nearby_ids.c.id)))
-        )
+        stmt = select(db_models.Product).where(db_models.Product.id.in_(select(nearby_ids.c.id)))
 
         if threshold is not None:
             stmt = stmt.where(db_models.Product.embedding.cosine_distance(embedding) < threshold)

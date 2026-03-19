@@ -8,9 +8,10 @@ If MessageUseCases changes the keys it puts in `context`, these tests will
 fail immediately — which is exactly what we want: no more silent KeyErrors
 reaching production.
 """
-import pytest
-from app.infrastructure.clients.prompts.hazlo_sano import HazloSanoPromptProvider
 
+import pytest
+
+from app.infrastructure.clients.prompts.hazlo_sano import HazloSanoPromptProvider
 
 # ── Canonical context fixture — mirrors what MessageUseCases.handle() builds ──
 VALID_CONTEXT = {
@@ -20,9 +21,7 @@ VALID_CONTEXT = {
     "products": [
         {"id": "p1", "name": "Jugo Verde", "price": 50.0, "description": "Detox"},
     ],
-    "last_messages": [
-        {"content": "Hola", "direction": "incoming", "timestamp": "2026-01-01T00:00:00"}
-    ],
+    "last_messages": [{"content": "Hola", "direction": "incoming", "timestamp": "2026-01-01T00:00:00"}],
 }
 
 

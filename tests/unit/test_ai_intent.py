@@ -1,15 +1,15 @@
 import uuid
-import pytest
 from datetime import datetime
-from unittest.mock import AsyncMock, MagicMock
-from app.domain.models import user as user_models
-from app.domain.models import order as order_models
-from app.domain.models import product as product_models
+from unittest.mock import AsyncMock
+
+import pytest
+
 from app.domain.models import intent as intent_models
 from app.domain.models import message as message_models
+from app.domain.models import product as product_models
+from app.domain.models import user as user_models
 from app.domain.models.message import IncomingMessage, MessageChannel
 from app.use_cases.messages import MessageUseCases
-from app.infrastructure.clients.gemini import GeminiIntentResolver
 
 
 @pytest.mark.asyncio
@@ -26,13 +26,29 @@ async def test_message_use_case_add_item_intent():
 
     # No existing message (no duplicate)
     mock_message_repo.get_by_external_message_id.return_value = None
-    
+
     # Mock message repo for get_last_messages used in context
     # Needs at least 2 messages for the rich follow-up condition (> 1)
     test_user_id = uuid.uuid4()
     mock_message_repo.get_last_messages.return_value = [
-        message_models.Message(id=uuid.uuid4(), user_id=test_user_id, type="text", content="msg 1", direction="incoming", channel="whatsapp", timestamp=datetime.now()),
-        message_models.Message(id=uuid.uuid4(), user_id=test_user_id, type="text", content="msg 2", direction="outgoing", channel="whatsapp", timestamp=datetime.now())
+        message_models.Message(
+            id=uuid.uuid4(),
+            user_id=test_user_id,
+            type="text",
+            content="msg 1",
+            direction="incoming",
+            channel="whatsapp",
+            timestamp=datetime.now(),
+        ),
+        message_models.Message(
+            id=uuid.uuid4(),
+            user_id=test_user_id,
+            type="text",
+            content="msg 2",
+            direction="outgoing",
+            channel="whatsapp",
+            timestamp=datetime.now(),
+        ),
     ]
 
     # Data
@@ -46,13 +62,17 @@ async def test_message_use_case_add_item_intent():
         intent="Find product or service",
         confidence=0.9,
         entities={"product_name": "Jugo Verde", "quantity": 2},
-        response_text="AI suggested response"
+        response_text="AI suggested response",
     )
 
     use_case = MessageUseCases(
-        mock_message_repo, mock_user_repo, mock_messaging,
-        mock_intent_resolver, mock_product_repo, mock_order_repo,
-        mock_embedding_service
+        mock_message_repo,
+        mock_user_repo,
+        mock_messaging,
+        mock_intent_resolver,
+        mock_product_repo,
+        mock_order_repo,
+        mock_embedding_service,
     )
 
     incoming = IncomingMessage(
@@ -67,21 +87,21 @@ async def test_message_use_case_add_item_intent():
 
     # Assertions
     mock_user_repo.get_by_external_id.assert_awaited_with("123")
-    
+
     # search_semantic is called once for rich multimedia follow-up
     # (the first call for context is currently disabled in MessageUseCases)
     assert mock_product_repo.search_semantic.call_count == 1
-    
+
     mock_intent_resolver.resolve.assert_awaited()
-    
+
     # Should send the main AI text reply
     mock_messaging.send_message.assert_awaited_with("123", "AI suggested response")
-    
+
     # Should send the product message since intent is 'Order food' and product is found
     mock_messaging.send_product_message.assert_awaited_with("123", product)
-    
+
     # Verify that an outgoing message was created
-    assert mock_message_repo.create.call_count == 2 # 1 incoming, 1 outgoing
+    assert mock_message_repo.create.call_count == 2  # 1 incoming, 1 outgoing
 
 
 @pytest.mark.asyncio

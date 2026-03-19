@@ -1,17 +1,18 @@
 import uuid
 from abc import ABC, abstractmethod
-from typing import Optional, List, Dict, Any
-from app.domain.models.user import User, UserBase
+
+from app.domain.models.ai_log import AiTrainingLog
 from app.domain.models.message import Message, MessageBase
 from app.domain.models.order import Order, OrderBase
 from app.domain.models.product import Product
-from app.domain.models.ai_log import AiTrainingLog
+from app.domain.models.user import User, UserBase
+
 
 class UserRepository(ABC):
     @abstractmethod
-    async def get_by_external_id(self, external_id: str) -> Optional[User]:
+    async def get_by_external_id(self, external_id: str) -> User | None:
         pass
-        
+
     @abstractmethod
     async def create(self, user: UserBase) -> User:
         pass
@@ -21,22 +22,24 @@ class UserRepository(ABC):
         """Persist the user's last known geographic coordinates."""
         pass
 
+
 class MessageRepository(ABC):
     @abstractmethod
     async def create(self, message: MessageBase) -> Message:
         pass
-    
+
     @abstractmethod
-    async def get_by_id(self, message_id: uuid.UUID) -> Optional[Message]:
+    async def get_by_id(self, message_id: uuid.UUID) -> Message | None:
         pass
 
     @abstractmethod
-    async def get_by_external_message_id(self, external_message_id: str) -> Optional[Message]:
+    async def get_by_external_message_id(self, external_message_id: str) -> Message | None:
         pass
-    
+
     @abstractmethod
-    async def get_last_messages(self, user_id: uuid.UUID, limit: int = 5) -> List[Message]:
+    async def get_last_messages(self, user_id: uuid.UUID, limit: int = 5) -> list[Message]:
         pass
+
 
 class OrderRepository(ABC):
     @abstractmethod
@@ -44,24 +47,25 @@ class OrderRepository(ABC):
         pass
 
     @abstractmethod
-    async def get_active_order(self, user_id: uuid.UUID) -> Optional[Order]:
+    async def get_active_order(self, user_id: uuid.UUID) -> Order | None:
         pass
-    
+
     @abstractmethod
     async def update(self, order: Order) -> Order:
         pass
 
+
 class ProductRepository(ABC):
     @abstractmethod
-    async def get_all(self) -> List[Product]:
-        pass
-    
-    @abstractmethod
-    async def get_by_id(self, product_id: uuid.UUID) -> Optional[Product]:
+    async def get_all(self) -> list[Product]:
         pass
 
     @abstractmethod
-    async def get_by_category(self, category: str) -> List[Product]:
+    async def get_by_id(self, product_id: uuid.UUID) -> Product | None:
+        pass
+
+    @abstractmethod
+    async def get_by_category(self, category: str) -> list[Product]:
         pass
 
     @abstractmethod
@@ -73,17 +77,25 @@ class ProductRepository(ABC):
         pass
 
     @abstractmethod
-    async def search_semantic(self, embedding: List[float], limit: int = 5, threshold: Optional[float] = None) -> List[Product]:
+    async def search_semantic(
+        self, embedding: list[float], limit: int = 5, threshold: float | None = None
+    ) -> list[Product]:
         """Search products using vector similarity."""
         pass
 
     @abstractmethod
     async def search_semantic_near(
-        self, embedding: List[float], latitude: float, longitude: float,
-        radius_m: int = 10000, limit: int = 5, threshold: Optional[float] = None
-    ) -> List[Product]:
+        self,
+        embedding: list[float],
+        latitude: float,
+        longitude: float,
+        radius_m: int = 10000,
+        limit: int = 5,
+        threshold: float | None = None,
+    ) -> list[Product]:
         """Search products using vector similarity, filtered to sellers with branches within radius_m metres."""
         pass
+
 
 class AiTrainingLogRepository(ABC):
     @abstractmethod

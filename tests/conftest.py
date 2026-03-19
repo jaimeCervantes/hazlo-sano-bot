@@ -1,17 +1,18 @@
+from unittest.mock import MagicMock
+
 import pytest
 from fastapi.testclient import TestClient
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import SettingsConfigDict
 
-from main import app
 from app.api import dependencies
 from app.core.config import Settings
-from unittest.mock import AsyncMock, MagicMock
+from app.main import app
 from tests.mocks import (
-    InMemoryUserRepository,
     InMemoryMessageRepository,
-    MockWhatsAppService,
-    MockIntentResolver,
+    InMemoryUserRepository,
     MockEmbeddingService,
+    MockIntentResolver,
+    MockWhatsAppService,
 )
 
 
@@ -77,9 +78,16 @@ def mock_embedding_service():
 
 
 @pytest.fixture
-def client(test_settings, mock_user_repo, mock_message_repo, mock_whatsapp_service, mock_intent_resolver, mock_embedding_service):
-    from app.api.endpoints.whatsapp import get_settings as whatsapp_get_settings
+def client(
+    test_settings,
+    mock_user_repo,
+    mock_message_repo,
+    mock_whatsapp_service,
+    mock_intent_resolver,
+    mock_embedding_service,
+):
     from app.api.endpoints.facebook import get_settings as facebook_get_settings
+    from app.api.endpoints.whatsapp import get_settings as whatsapp_get_settings
     from app.use_cases.messages import MessageUseCases
 
     app.dependency_overrides[whatsapp_get_settings] = lambda: test_settings
@@ -91,7 +99,7 @@ def client(test_settings, mock_user_repo, mock_message_repo, mock_whatsapp_servi
     app.dependency_overrides[dependencies.get_telegram_intent_resolver] = lambda: mock_intent_resolver
     app.dependency_overrides[dependencies.get_facebook_intent_resolver] = lambda: mock_intent_resolver
     app.dependency_overrides[dependencies.get_embedding_service] = lambda: mock_embedding_service
-    
+
     # Mock product and order repos if needed, but for now we need use_cases
     # Since use_cases in the endpoint is a dependency, we MUST override it too
     mock_use_cases = MessageUseCases(
@@ -99,9 +107,9 @@ def client(test_settings, mock_user_repo, mock_message_repo, mock_whatsapp_servi
         user_repo=mock_user_repo,
         messaging_service=mock_whatsapp_service,
         intent_resolver=mock_intent_resolver,
-        product_repo=MagicMock(), # we can use MagicMock for these since they are internal to use_cases
+        product_repo=MagicMock(),  # we can use MagicMock for these since they are internal to use_cases
         order_repo=MagicMock(),
-        embedding_service=mock_embedding_service
+        embedding_service=mock_embedding_service,
     )
     app.dependency_overrides[dependencies.get_whatsapp_message_use_cases] = lambda: mock_use_cases
 

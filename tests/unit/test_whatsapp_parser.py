@@ -1,42 +1,51 @@
 """Tests for WhatsAppPayloadParser."""
-import pytest
-from app.infrastructure.clients.parsers.whatsapp import WhatsAppPayloadParser
-from app.domain.models.message import MessageChannel
 
+from app.domain.models.message import MessageChannel
+from app.infrastructure.clients.parsers.whatsapp import WhatsAppPayloadParser
 
 VALID_PAYLOAD = {
     "object": "whatsapp_business_account",
-    "entry": [{
-        "id": "123456789",
-        "changes": [{
-            "value": {
-                "messaging_product": "whatsapp",
-                "contacts": [{"profile": {"name": "Test User"}, "wa_id": "5215551234567"}],
-                "messages": [{
-                    "from": "5215551234567",
-                    "id": "wamid.abc123",
-                    "timestamp": "1620000000",
-                    "text": {"body": "Hola bot"},
-                    "type": "text",
-                }],
-            },
-            "field": "messages",
-        }],
-    }],
+    "entry": [
+        {
+            "id": "123456789",
+            "changes": [
+                {
+                    "value": {
+                        "messaging_product": "whatsapp",
+                        "contacts": [{"profile": {"name": "Test User"}, "wa_id": "5215551234567"}],
+                        "messages": [
+                            {
+                                "from": "5215551234567",
+                                "id": "wamid.abc123",
+                                "timestamp": "1620000000",
+                                "text": {"body": "Hola bot"},
+                                "type": "text",
+                            }
+                        ],
+                    },
+                    "field": "messages",
+                }
+            ],
+        }
+    ],
 }
 
 STATUS_UPDATE_PAYLOAD = {
     "object": "whatsapp_business_account",
-    "entry": [{
-        "id": "123456789",
-        "changes": [{
-            "value": {
-                "messaging_product": "whatsapp",
-                "statuses": [{"id": "wamid.abc123", "status": "delivered"}],
-            },
-            "field": "messages",
-        }],
-    }],
+    "entry": [
+        {
+            "id": "123456789",
+            "changes": [
+                {
+                    "value": {
+                        "messaging_product": "whatsapp",
+                        "statuses": [{"id": "wamid.abc123", "status": "delivered"}],
+                    },
+                    "field": "messages",
+                }
+            ],
+        }
+    ],
 }
 
 

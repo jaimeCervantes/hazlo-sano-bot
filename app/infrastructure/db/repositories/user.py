@@ -1,10 +1,11 @@
 import uuid
-from typing import Optional
-from datetime import datetime, timezone
-from sqlalchemy.ext.asyncio import AsyncSession
+from datetime import UTC, datetime
+
 from sqlalchemy import select
-from app.domain.ports import repositories
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.domain.models import user as domain_models
+from app.domain.ports import repositories
 from app.infrastructure.db.models import user as db_models
 
 
@@ -23,10 +24,8 @@ class PostgresUserRepository(repositories.UserRepository):
             created_at=db_user.created_at,
         )
 
-    async def get_by_external_id(self, external_id: str) -> Optional[domain_models.User]:
-        result = await self.session.execute(
-            select(db_models.User).where(db_models.User.external_id == external_id)
-        )
+    async def get_by_external_id(self, external_id: str) -> domain_models.User | None:
+        result = await self.session.execute(select(db_models.User).where(db_models.User.external_id == external_id))
         db_user = result.scalar_one_or_none()
         if db_user:
             return self._to_domain(db_user)
@@ -41,15 +40,13 @@ class PostgresUserRepository(repositories.UserRepository):
         return self._to_domain(db_user)
 
     async def update_location(self, user_id: uuid.UUID, latitude: float, longitude: float) -> domain_models.User:
-        result = await self.session.execute(
-            select(db_models.User).where(db_models.User.id == user_id)
-        )
+        result = await self.session.execute(select(db_models.User).where(db_models.User.id == user_id))
         db_user = result.scalar_one_or_none()
         if not db_user:
             raise ValueError(f"User with id {user_id} not found")
         db_user.last_latitude = latitude
         db_user.last_longitude = longitude
-        db_user.location_updated_at = datetime.now(timezone.utc)
+        db_user.location_updated_at = datetime.now(UTC)
         await self.session.flush()
         await self.session.commit()
         await self.session.refresh(db_user)

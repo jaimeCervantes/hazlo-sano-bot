@@ -1,9 +1,10 @@
 import uuid
-from typing import Optional, List
-from sqlalchemy.ext.asyncio import AsyncSession
+
 from sqlalchemy import select
-from app.domain.ports import repositories
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.domain.models import message as domain_models
+from app.domain.ports import repositories
 from app.infrastructure.db.models import message as db_models
 
 
@@ -41,21 +42,19 @@ class PostgresMessageRepository(repositories.MessageRepository):
         await self.session.refresh(db_message)
         return _to_domain(db_message)
 
-    async def get_by_id(self, message_id: uuid.UUID) -> Optional[domain_models.Message]:
-        result = await self.session.execute(
-            select(db_models.Message).where(db_models.Message.id == message_id)
-        )
+    async def get_by_id(self, message_id: uuid.UUID) -> domain_models.Message | None:
+        result = await self.session.execute(select(db_models.Message).where(db_models.Message.id == message_id))
         db_message = result.scalar_one_or_none()
         return _to_domain(db_message) if db_message else None
 
-    async def get_by_external_message_id(self, external_message_id: str) -> Optional[domain_models.Message]:
+    async def get_by_external_message_id(self, external_message_id: str) -> domain_models.Message | None:
         result = await self.session.execute(
             select(db_models.Message).where(db_models.Message.external_message_id == external_message_id)
         )
         db_message = result.scalar_one_or_none()
         return _to_domain(db_message) if db_message else None
 
-    async def get_last_messages(self, user_id: uuid.UUID, limit: int = 5) -> List[domain_models.Message]:
+    async def get_last_messages(self, user_id: uuid.UUID, limit: int = 5) -> list[domain_models.Message]:
         result = await self.session.execute(
             select(db_models.Message)
             .where(db_models.Message.user_id == user_id)

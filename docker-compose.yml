@@ -27,7 +27,7 @@ services:
     volumes:
       - .:/app
       # Avoid syncing the virtual environment
-      - /app/venv
+      - /app/.venv
     ports:
       # For interpolation, the env_file does not influence the interpolation, but the .env does
       - "${PORT:-8080}:8080"
@@ -37,7 +37,7 @@ services:
     environment:
       - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-password}@db:5432/${POSTGRES_DB:-hazlosano}
       - DATABASE_SSL_REQUIRED=False
-    command: uvicorn main:app --host 0.0.0.0 --port 8080 --reload
+    command: uv run uvicorn app.main:app --host 0.0.0.0 --port 8080 --reload
     depends_on:
       db:
         condition: service_healthy

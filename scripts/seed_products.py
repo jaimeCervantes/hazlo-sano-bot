@@ -5,19 +5,19 @@ Usage:
     python -m scripts.seed_products --csv my_menu.csv   # Reads from a CSV file
 """
 
-import asyncio
-import logging
-import csv
 import argparse
+import asyncio
+import csv
+import logging
 import os
 import uuid
-from typing import List
+
 from app.core.config import get_settings
+from app.domain.models.product import Product
+from app.infrastructure.clients.embeddings import GeminiEmbeddingService
 from app.infrastructure.database import AsyncSessionLocal
 from app.infrastructure.db.repositories.product import PostgresProductRepository
-from app.infrastructure.clients.embeddings import GeminiEmbeddingService
 from app.use_cases.products import ProductUseCases
-from app.domain.models.product import Product
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -46,7 +46,7 @@ Aderezos artesanales/caseros:
         category="Alimentación",
         sub_category="Comidas",
         image_url="https://storage.googleapis.com/products_and_services/images/00-2-pechuga-a-la-naranja.jpeg",
-        tags=["vegetales", "frutos secos", "fruta", "fresa", "uva", "arroz", "frijol"]
+        tags=["vegetales", "frutos secos", "fruta", "fresa", "uva", "arroz", "frijol"],
     ),
     Product(
         id=uuid.uuid5(uuid.NAMESPACE_DNS, "Pechuga asada"),
@@ -70,39 +70,40 @@ Aderezos artesanales/caseros:
         sub_category="Comidas",
         image_url="https://storage.googleapis.com/products_and_services/images/pechuga-asada.png",
         product_url="https://wa.me/p/25399356093059170/5212781126948",
-        tags=["proteína", "Proteína magra", "vegetales", "frutos secos", "fruta", "fresa", "uva", "arroz", "frijol"]
+        tags=["proteína", "Proteína magra", "vegetales", "frutos secos", "fruta", "fresa", "uva", "arroz", "frijol"],
     ),
 ]
 
-def parse_csv(file_path: str) -> List[Product]:
+
+def parse_csv(file_path: str) -> list[Product]:
     products = []
     if not os.path.exists(file_path):
         logger.error(f"CSV file not found: {file_path}")
         return products
 
-    with open(file_path, mode='r', encoding='utf-8') as f:
+    with open(file_path, encoding="utf-8") as f:
         reader = csv.DictReader(f)
         for row in reader:
             # Parse tags (comma separated)
-            tags_raw = row.get('tags', '')
-            tags = [t.strip() for t in tags_raw.split(',')] if tags_raw else []
+            tags_raw = row.get("tags", "")
+            tags = [t.strip() for t in tags_raw.split(",")] if tags_raw else []
 
             try:
-                price = float(row.get('price', 0.0))
+                price = float(row.get("price", 0.0))
             except ValueError:
                 logger.warning(f"Invalid price for product {row.get('name', 'unknown')}, defaulting to 0.0")
                 price = 0.0
 
             # Required fields guard
-            if not row.get('name'):
+            if not row.get("name"):
                 logger.warning(f"Skipping row missing 'name': {row}")
                 continue
 
             # Generate a deterministic UUID from the row name for idempotent seeding
-            product_id = uuid.uuid5(uuid.NAMESPACE_DNS, row['name'])
+            product_id = uuid.uuid5(uuid.NAMESPACE_DNS, row["name"])
 
             # Handle seller_id
-            seller_id_raw = row.get('seller_id')
+            seller_id_raw = row.get("seller_id")
             try:
                 seller_id = uuid.UUID(seller_id_raw) if seller_id_raw else DEFAULT_SELLER_ID
             except ValueError:
@@ -112,27 +113,28 @@ def parse_csv(file_path: str) -> List[Product]:
             product = Product(
                 id=product_id,
                 seller_id=seller_id,
-                name=row.get('name'),
+                name=row.get("name"),
                 price=price,
-                description=row.get('description') or None,
-                category=row.get('category') or "general",
-                sub_category=row.get('sub_category') or None,
-                image_url=row.get('image_url') or None,
-                product_url=row.get('product_url') or None,
-                tags=tags
+                description=row.get("description") or None,
+                category=row.get("category") or "general",
+                sub_category=row.get("sub_category") or None,
+                image_url=row.get("image_url") or None,
+                product_url=row.get("product_url") or None,
+                tags=tags,
             )
             products.append(product)
-            
+
     return products
+
 
 async def seed_db(csv_file: str = None):
     settings = get_settings()
-    
+
     # Initialize services
     embedding_service = GeminiEmbeddingService(api_key=settings.GEMINI_API_KEY)
 
     logger.info("Starting product seed process...")
-    
+
     products_to_seed = INITIAL_PRODUCTS
     if csv_file:
         logger.info(f"Loading products from {csv_file}...")
@@ -161,9 +163,10 @@ async def seed_db(csv_file: str = None):
                 logger.error(f"❌ Failed to process product {product_data.name}: {e}")
                 await session.rollback()
                 continue
-        
+
         await session.commit()
     logger.info("Seed process finished.")
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Seed the database with products.")

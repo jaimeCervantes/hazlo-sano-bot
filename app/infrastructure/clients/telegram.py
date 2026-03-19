@@ -1,11 +1,14 @@
-"""Telegram client for sending messages.
-"""
+"""Telegram client for sending messages."""
+
 import asyncio
+import contextlib
 import logging
 import re
-import httpx
 import traceback
-from typing import Any, Optional, Dict, List
+from typing import Any
+
+import httpx
+
 from app.domain.ports.services import MessagingService
 
 logger = logging.getLogger(__name__)
@@ -17,16 +20,16 @@ _SPECIAL_CHARS = r"_*[]()~`>#+-=|{}.!\\"
 # Order matters: longer / more specific patterns first.
 _MD_TOKEN_RE = re.compile(
     r"(?s)"
-    r"```.*?```"              # fenced code block
-    r"|`[^`]+`"               # inline code
-    r"|\|\|.+?\|\|"           # spoiler ||text||
-    r"|\*\*\*.+?\*\*\*"       # bold-italic ***text***
-    r"|\*\*.+?\*\*"           # bold **text** (common markdown)
-    r"|\*[^*]+\*"             # bold *text* (MarkdownV2 native)
-    r"|__[^_]+__"             # underline __text__
-    r"|_[^_]+_"               # italic _text_
-    r"|~[^~]+~"               # strikethrough ~text~
-    r"|\[[^\]]+\]\([^)]+\)"   # inline link [text](url)
+    r"```.*?```"  # fenced code block
+    r"|`[^`]+`"  # inline code
+    r"|\|\|.+?\|\|"  # spoiler ||text||
+    r"|\*\*\*.+?\*\*\*"  # bold-italic ***text***
+    r"|\*\*.+?\*\*"  # bold **text** (common markdown)
+    r"|\*[^*]+\*"  # bold *text* (MarkdownV2 native)
+    r"|__[^_]+__"  # underline __text__
+    r"|_[^_]+_"  # italic _text_
+    r"|~[^~]+~"  # strikethrough ~text~
+    r"|\[[^\]]+\]\([^)]+\)"  # inline link [text](url)
 )
 
 
@@ -37,7 +40,7 @@ def _strip_pre_escapes(text: str) -> str:
     ``\!`` ``\-``).  We need a clean string so our own escaping does not
     produce double-escapes like ``\\.`` which Telegram renders literally.
     """
-    return re.sub(r'\\([' + re.escape(_SPECIAL_CHARS) + r'])', r'\1', text)
+    return re.sub(r"\\([" + re.escape(_SPECIAL_CHARS) + r"])", r"\1", text)
 
 
 def _escape_plain(text: str) -> str:
@@ -112,7 +115,7 @@ def escape_markdown_v2(text: str) -> str:
         return ""
     # Strip any escaping the AI already applied to avoid double-escaping.
     text = _strip_pre_escapes(text)
-    parts: List[str] = []
+    parts: list[str] = []
     last = 0
     for m in _MD_TOKEN_RE.finditer(text):
         s, e = m.span()
@@ -124,17 +127,18 @@ def escape_markdown_v2(text: str) -> str:
         parts.append(_escape_plain(text[last:]))
     return "".join(parts)
 
+
 class TelegramClient(MessagingService):
     def __init__(self, bot_token: str):
         self.api_url = f"https://api.telegram.org/bot{bot_token}"
         self.headers = {
             "Content-Type": "application/json",
         }
-        self._typing_tasks: Dict[str, asyncio.Task] = {}
+        self._typing_tasks: dict[str, asyncio.Task] = {}
 
     def _escape_markdown_v2(self, text: str) -> str:
         """Escapes special characters for Telegram MarkdownV2.
-        
+
         Reserved characters are: _ * [ ] ( ) ~ ` > # + - = | { } . !
         """
         if not text:
@@ -179,11 +183,8 @@ class TelegramClient(MessagingService):
 
     async def _send_typing_indicator(self, to: str) -> bool:
         """One-off call to Telegram sendChatAction 'typing'."""
-        data = {
-            "chat_id": to,
-            "action": "typing"
-        }
-     
+        data = {"chat_id": to, "action": "typing"}
+
         async with httpx.AsyncClient() as client:
             try:
                 response = await client.post(f"{self.api_url}/sendChatAction", json=data)
@@ -204,7 +205,7 @@ class TelegramClient(MessagingService):
             # Expected when stop_typing_indicator is called
             pass
 
-    async def start_typing_indicator(self, to: str, message_id: Optional[str] = None) -> None:
+    async def start_typing_indicator(self, to: str, message_id: str | None = None) -> None:
         """Starts a background loop to keep the typing indicator alive."""
         if to in self._typing_tasks:
             # Task already running for this user/chat
@@ -214,15 +215,13 @@ class TelegramClient(MessagingService):
         task = asyncio.create_task(self._keep_typing_alive(to))
         self._typing_tasks[to] = task
 
-    async def stop_typing_indicator(self, to: str, message_id: Optional[str] = None) -> None:
+    async def stop_typing_indicator(self, to: str, message_id: str | None = None) -> None:
         """Cancels the background typing refresh task."""
         task = self._typing_tasks.pop(to, None)
         if task:
             task.cancel()
-            try:
+            with contextlib.suppress(asyncio.CancelledError):
                 await task
-            except asyncio.CancelledError:
-                pass
 
     async def send_product_message(self, to: str, product: Any) -> bool:
         """Sends a rich multimedia message with product details for Telegram."""
@@ -234,9 +233,9 @@ class TelegramClient(MessagingService):
         if safe_description:
             caption += f"{safe_description}\n"
         caption += f"*Precio: {safe_price}*\n"
-        
+
         image_url = product.image_url or "https://via.placeholder.com/400x400.png?text=Producto"
-        
+
         data = {
             "chat_id": to,
             "photo": image_url,
@@ -246,9 +245,7 @@ class TelegramClient(MessagingService):
 
         if product.product_url:
             data["reply_markup"] = {
-                "inline_keyboard": [[
-                    {"text": "Ver detalles / Comprar", "url": product.product_url}
-                ]]
+                "inline_keyboard": [[{"text": "Ver detalles / Comprar", "url": product.product_url}]]
             }
 
         logger.debug("Sending Telegram photo message to %s", to)
@@ -278,5 +275,6 @@ class TelegramClient(MessagingService):
                     return False
             except httpx.HTTPError as e:
                 logger.error("Error sending Telegram photo message: %s", e)
-                return await self.send_message(to, f"{product.name}\nPrecio: ${product.price:.2f}\n{product.product_url or ''}")
-
+                return await self.send_message(
+                    to, f"{product.name}\nPrecio: ${product.price:.2f}\n{product.product_url or ''}"
+                )

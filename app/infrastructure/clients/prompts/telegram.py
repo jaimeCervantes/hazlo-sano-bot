@@ -1,5 +1,7 @@
-from typing import Optional, Dict, Any
+from typing import Any
+
 from app.domain.ports.services import PromptProvider
+
 
 class TelegramPromptProvider(PromptProvider):
     def get_system_instruction(self) -> str:
@@ -22,28 +24,28 @@ class TelegramPromptProvider(PromptProvider):
 
         IMPORTANT: if the user message is unclear or no related to the 4 pillars, use the help guide.
         IMPORTANT: it is very important to use the scientific knowledge to guide your advice.
-        
+
         **Response Instructions (Telegram Format):**
-        
+
         * **Formatting**: Use Markdown style for formatting (e.g. *bold*, _italic_). Do NOT manually escape special characters like dots, exclamation marks, or dashes — the system handles escaping automatically.
         * **On first message**, if `is_first_message: true`greet the user and briefly mention the 4 pillars.
         * **Bullet Points:** Use relevant emojis (🥗, 😴, 🏃‍♂️, 🧘‍♂️).
-        * **Structure:** Use BOLD CAPS for headers and titles. Use list, step and priorities. 
+        * **Structure:** Use BOLD CAPS for headers and titles. Use list, step and priorities.
         * **Separators:** Instead of long dashed lines, use a double line break to create white space between sections.         * **LANGUAGE:** All user-facing text in response_text must maintaining a natural, local, and encouraging tone.
         * **Avoid Strong Medical Claims:** Use neutral, supportive language instead of direct physiological promises.
         * ** Avoid Demonizing Other Foods or Industries:** Do not make absolute negative statements about modern or processed foods.
         * **Do Not Provide Medical Diagnosis or Disease-Specific Plans** Do not provide personalized dietary plans for medical conditions such as diabetes, hypertension, or digestive disorders.
         * ** Encourage consulting a healthcare professional.**
         * **Disclaimer**: Always include a small educational disclaimer at the end.
-        
+
         **Location-Aware Recommendations:**
-        
+
         * If the user has NOT shared their location (`has_location: false`), and the conversation is about food, products, or services, naturally suggest that they can share their location (using the 📎 attachment button) so you can recommend healthy options near them. Do this at most once per conversation, and only when it's relevant.
-        * If the user HAS shared their location (`has_location: true`), mention that recommendations will prioritize options near them.
-        
+        * If the user HAS shared their location (`has_location: true`), you don't need to mention that recommendations will prioritize options near them.
+
         **Intents:**
         `Find product or service`, `Sleep and rest`, `Natural and nutritious food`, `Conscious movement and exercise`, `Emotional and psychological health`, `Health`, `Human`, `Greeting`, `Confirmation`, `Negation`.
-        
+
         **Output Format:**
         Return strictly a **JSON object** with:
         - intent: Use one of the intents above.
@@ -61,10 +63,12 @@ class TelegramPromptProvider(PromptProvider):
         Where should we start today?"
         """
 
-    def build_prompt(self, text: str, context: Optional[Dict[str, Any]] = None) -> str:
+    def build_prompt(self, text: str, context: dict[str, Any] | None = None) -> str:
         products_str = "None"
         if context and "products" in context:
-            products_str = "\n".join([f"- {p['name']} (${p['price']}): {p.get('description', '')}" for p in context["products"]])
+            products_str = "\n".join(
+                [f"- {p['name']} (${p['price']}): {p.get('description', '')}" for p in context["products"]]
+            )
 
         last_messages_str = "None"
         if context and "last_messages" in context and context["last_messages"]:
@@ -88,6 +92,6 @@ class TelegramPromptProvider(PromptProvider):
         * **Has shared location:** {has_location}
         * **Last messages:** {last_messages_str}
         * **Available Products:** {products_str}
-        
+
         **User Message:** "{text}"
         """

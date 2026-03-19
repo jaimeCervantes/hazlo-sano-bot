@@ -1,21 +1,20 @@
 import uuid
-from typing import Optional, List, Dict
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
+
+from app.domain.models import intent as intent_models
+from app.domain.models import message as message_models
+from app.domain.models import user as user_models
 from app.domain.ports import repositories as ports
 from app.domain.ports import services as service_ports
-from app.domain.models import user as user_models
-from app.domain.models import message as message_models
-from app.domain.models import intent as intent_models
-from app.domain.models import order as order_models
 
 
 class InMemoryUserRepository(ports.UserRepository):
     def __init__(self):
-        self.users: Dict[str, user_models.User] = {}
+        self.users: dict[str, user_models.User] = {}
         self.current_id = 1
 
-    async def get_by_external_id(self, external_id: str) -> Optional[user_models.User]:
+    async def get_by_external_id(self, external_id: str) -> user_models.User | None:
         return self.users.get(external_id)
 
     async def create(self, user: user_models.UserBase) -> user_models.User:
@@ -34,14 +33,14 @@ class InMemoryUserRepository(ports.UserRepository):
             if u.id == user_id:
                 u.last_latitude = latitude
                 u.last_longitude = longitude
-                u.location_updated_at = datetime.now(timezone.utc)
+                u.location_updated_at = datetime.now(UTC)
                 return u
         raise ValueError(f"User with id {user_id} not found")
 
 
 class InMemoryMessageRepository(ports.MessageRepository):
     def __init__(self):
-        self.messages: List[message_models.Message] = []
+        self.messages: list[message_models.Message] = []
         self.current_id = 1
 
     async def create(self, message: message_models.MessageBase) -> message_models.Message:
@@ -60,27 +59,27 @@ class InMemoryMessageRepository(ports.MessageRepository):
         self.current_id += 1
         return new_message
 
-    async def get_by_id(self, message_id: int) -> Optional[message_models.Message]:
+    async def get_by_id(self, message_id: int) -> message_models.Message | None:
         for msg in self.messages:
             if msg.id == message_id:
                 return msg
         return None
 
-    async def get_by_external_message_id(self, external_message_id: str) -> Optional[message_models.Message]:
+    async def get_by_external_message_id(self, external_message_id: str) -> message_models.Message | None:
         for msg in self.messages:
             if msg.external_message_id == external_message_id:
                 return msg
         return None
 
-    async def get_last_messages(self, user_id: int, limit: int = 5) -> List[message_models.Message]:
+    async def get_last_messages(self, user_id: int, limit: int = 5) -> list[message_models.Message]:
         msgs = [m for m in self.messages if m.user_id == user_id]
         return sorted(msgs, key=lambda x: x.timestamp, reverse=True)[:limit]
 
 
 class MockWhatsAppService(service_ports.MessagingService):
     def __init__(self):
-        self.sent_messages: List[Dict] = []
-        self.sent_products: List[Dict] = []
+        self.sent_messages: list[dict] = []
+        self.sent_products: list[dict] = []
 
     async def send_message(self, to: str, content: str) -> bool:
         print(f"Mock send_message called with to: {to}, content: {content}")
@@ -92,10 +91,10 @@ class MockWhatsAppService(service_ports.MessagingService):
         self.sent_products.append({"to": to, "product": product})
         return True
 
-    async def start_typing_indicator(self, to: str, message_id: Optional[str] = None) -> None:
+    async def start_typing_indicator(self, to: str, message_id: str | None = None) -> None:
         print(f"Mock start_typing_indicator called with to: {to}, message_id: {message_id}")
 
-    async def stop_typing_indicator(self, to: str, message_id: Optional[str] = None) -> None:
+    async def stop_typing_indicator(self, to: str, message_id: str | None = None) -> None:
         print(f"Mock stop_typing_indicator called with to: {to}, message_id: {message_id}")
 
 
@@ -103,13 +102,9 @@ class MockIntentResolver(service_ports.IntentResolver):
     """Mock resolver that echoes back the input for testing."""
 
     async def resolve(self, text: str, context=None) -> intent_models.IntentResult:
-        return intent_models.IntentResult(
-            intent="unknown",
-            confidence=1.0,
-            response_text=f"Mock response to: {text}"
-        )
+        return intent_models.IntentResult(intent="unknown", confidence=1.0, response_text=f"Mock response to: {text}")
 
 
 class MockEmbeddingService(service_ports.EmbeddingService):
-    async def generate_embedding(self, text: str) -> List[float]:
+    async def generate_embedding(self, text: str) -> list[float]:
         return [0.0] * 768

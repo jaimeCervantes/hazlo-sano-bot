@@ -1,8 +1,10 @@
-from typing import Optional, Dict, Any
+from typing import Any
+
 from pydantic import BaseModel
+
 
 class IntentResult(BaseModel):
     intent: str
     confidence: float
-    entities: Dict[str, Any] = {}
-    response_text: Optional[str] = None
+    entities: dict[str, Any] = {}
+    response_text: str | None = None

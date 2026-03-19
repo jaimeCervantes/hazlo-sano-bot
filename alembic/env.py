@@ -1,34 +1,33 @@
-import ssl
 import asyncio
+import ssl
 from logging.config import fileConfig
 
+import geoalchemy2  # noqa: F401
 from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from alembic import context
-import geoalchemy2  # noqa: F401
-
 from app.core.config import get_settings
 from app.infrastructure.db.models import Base
 
 settings = get_settings()
 
 config = context.config
- 
+
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
- 
+
 target_metadata = Base.metadata
 
 # PostGIS creates system tables (e.g. spatial_ref_sys) that are not
 # part of our models.  Exclude them so autogenerate doesn't try to drop them.
 EXCLUDED_TABLES = {"spatial_ref_sys"}
 
+
 def include_name(name, type_, parent_names):
-    if type_ == "table" and name in EXCLUDED_TABLES:
-        return False
-    return True
+    return not (type_ == "table" and name in EXCLUDED_TABLES)
+
 
 def run_migrations_offline() -> None:
     """Run migrations in 'offline' mode.
@@ -73,9 +72,7 @@ async def run_async_migrations() -> None:
 
     connect_args = {}
     if settings.DATABASE_SSL_REQUIRED:
-        ssl_context = ssl.create_default_context(
-            cafile="certs/prod-ca-2021.crt"
-        )
+        ssl_context = ssl.create_default_context(cafile="certs/prod-ca-2021.crt")
         connect_args["ssl"] = ssl_context
 
     connectable = async_engine_from_config(

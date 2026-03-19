@@ -1,34 +1,36 @@
-"""Telegram payload parser.
-"""
+"""Telegram payload parser."""
+
 import logging
-from typing import Any, Optional
+from typing import Any
+
 from app.domain.models.message import IncomingMessage, MessageChannel
 
 logger = logging.getLogger(__name__)
 
+
 class TelegramPayloadParser:
     @staticmethod
-    def parse(payload: dict[str, Any]) -> Optional[IncomingMessage]:
+    def parse(payload: dict[str, Any]) -> IncomingMessage | None:
         """Parses a Telegram webhook payload into an IncomingMessage."""
         try:
             # Telegram 'update' object
             # https://core.telegram.org/bots/api#update
-            
+
             message = payload.get("message")
             if not message:
                 # Could be an edited_message, callback_query, etc.
                 return None
-            
+
             chat = message.get("chat")
             user = message.get("from")
             message_id = message.get("message_id")
-            
+
             if not chat or not message_id:
                 return None
-            
+
             # sender_id: chat_id is used for replies
             sender_id = str(chat.get("id"))
-            
+
             # sender_name: from 'from' field if available
             sender_name = "User"
             if user:
@@ -64,7 +66,7 @@ class TelegramPayloadParser:
                 text=text,
                 external_message_id=str(message_id),
             )
-            
+
         except Exception as e:
             logger.error("Error parsing Telegram payload: %s", e)
             return None

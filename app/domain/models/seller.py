@@ -1,14 +1,16 @@
 import uuid
-from typing import Optional
-from pydantic import BaseModel
 from datetime import datetime
+
+from pydantic import BaseModel
+
 
 class SellerBase(BaseModel):
     name: str
     category: str
     phone: str
-    url: Optional[str] = None
-    description: Optional[str] = None
+    url: str | None = None
+    description: str | None = None
+
 
 class Seller(SellerBase):
     id: uuid.UUID

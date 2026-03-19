@@ -1,17 +1,14 @@
-import uuid
 import logging
-from typing import List, Optional
-from app.domain.ports import repositories, services
+import uuid
+
 from app.domain.models.product import Product
+from app.domain.ports import repositories, services
 
 logger = logging.getLogger(__name__)
 
+
 class ProductUseCases:
-    def __init__(
-        self,
-        product_repo: repositories.ProductRepository,
-        embedding_service: services.EmbeddingService
-    ):
+    def __init__(self, product_repo: repositories.ProductRepository, embedding_service: services.EmbeddingService):
         self.product_repo = product_repo
         self.embedding_service = embedding_service
 
@@ -29,7 +26,7 @@ class ProductUseCases:
             parts.append(f"Etiquetas: {', '.join(product.tags)}")
         if product.price is not None:
             parts.append(f"Precio: ${product.price:.2f}")
-        
+
         return "\n".join(parts)
 
     async def create_product(self, product: Product) -> Product:
@@ -51,8 +48,8 @@ class ProductUseCases:
         product.embedding = await self.embedding_service.generate_embedding(embedding_text)
         return await self.product_repo.update(product)
 
-    async def get_all_products(self) -> List[Product]:
+    async def get_all_products(self) -> list[Product]:
         return await self.product_repo.get_all()
 
-    async def get_product(self, product_id: uuid.UUID) -> Optional[Product]:
+    async def get_product(self, product_id: uuid.UUID) -> Product | None:
         return await self.product_repo.get_by_id(product_id)

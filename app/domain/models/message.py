@@ -1,11 +1,12 @@
 import uuid
-from enum import Enum
-from typing import Optional, Dict, Any
-from pydantic import BaseModel
 from datetime import datetime
+from enum import StrEnum
+from typing import Any
+
+from pydantic import BaseModel
 
 
-class MessageChannel(str, Enum):
+class MessageChannel(StrEnum):
     WHATSAPP = "whatsapp"
     INSTAGRAM = "instagram"
     MESSENGER = "messenger"
@@ -13,12 +14,12 @@ class MessageChannel(str, Enum):
     UNKNOWN = "unknown"
 
 
-class MessageDirection(str, Enum):
+class MessageDirection(StrEnum):
     INCOMING = "incoming"
     OUTGOING = "outgoing"
 
 
-class MessageType(str, Enum):
+class MessageType(StrEnum):
     TEXT = "text"
     IMAGE = "image"
     INTERACTIVE = "interactive"
@@ -30,8 +31,8 @@ class MessageBase(BaseModel):
     content: str
     direction: MessageDirection
     channel: MessageChannel = MessageChannel.UNKNOWN
-    metadata: Optional[Dict[str, Any]] = None
-    external_message_id: Optional[str] = None   # deduplication key (platform-agnostic)
+    metadata: dict[str, Any] | None = None
+    external_message_id: str | None = None  # deduplication key (platform-agnostic)
 
 
 class Message(MessageBase):
@@ -41,16 +42,18 @@ class Message(MessageBase):
 
 # ── Channel-agnostic incoming message (parsed by each channel's infrastructure) ──
 
+
 class IncomingMessage(BaseModel):
     """Platform-neutral representation of an inbound message.
-    
-    Created by each channel's payload parser (e.g. WhatsAppPayloadParser) 
+
+    Created by each channel's payload parser (e.g. WhatsAppPayloadParser)
     and consumed by MessageUseCases.handle() with no channel-specific knowledge.
     """
+
     channel: MessageChannel
-    sender_id: str           # phone for WA/Telegram, user ID string for Instagram/Messenger
+    sender_id: str  # phone for WA/Telegram, user ID string for Instagram/Messenger
     sender_name: str
     text: str
     external_message_id: str  # platform's own message ID — used for deduplication
-    latitude: Optional[float] = None   # populated when user shares a location
-    longitude: Optional[float] = None
+    latitude: float | None = None  # populated when user shares a location
+    longitude: float | None = None

@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.api.endpoints import whatsapp, facebook, telegram
+from app.api.endpoints import facebook, telegram, whatsapp
 from app.core.config import get_settings
 
 settings = get_settings()
