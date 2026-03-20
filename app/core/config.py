@@ -24,6 +24,10 @@ class Settings(BaseSettings):
     # Recommendation semantic search and nearest
     RECOMMENDATION_RADIUS_KM: int = 10
     RECOMMENDATION_SEMANTIC_SIMILARITY_THRESHOLD: float = 0.3
+    RECOMMENDATION_POOL_SIZE: int = 20
+    RECOMMENDATION_FINAL_LIMIT: int = 3
+    SELLER_MEMBERSHIP_BOOST: float = 0.15
+    SELLER_ADS_BOOST: float = 0.10
 
     # Database
     DATABASE_URL: str

@@ -1,8 +1,9 @@
 import uuid
 
 from geoalchemy2.types import Geography
+from sqlalchemy import case, cast
 from sqlalchemy import func as sa_func
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.models import product as domain_models
@@ -10,6 +11,7 @@ from app.domain.ports import repositories
 from app.infrastructure.db.models import branch as branch_models
 from app.infrastructure.db.models import product as db_models
 from app.infrastructure.db.models import seller as seller_models
+from app.core.config import get_settings
 
 
 class PostgresProductRepository(repositories.ProductRepository):
@@ -93,18 +95,51 @@ class PostgresProductRepository(repositories.ProductRepository):
         raise ValueError(f"Product with id {product.id} not found")
 
     async def search_semantic(
-        self, embedding: list[float], limit: int = 5, threshold: float | None = None
+        self,
+        embedding: list[float],
+        pool_size: int = 20,
+        final_limit: int = 5,
+        threshold: float | None = None,
     ) -> list[domain_models.Product]:
-        # Using cosine distance (<=> operator in pgvector)
-        stmt = select(db_models.Product).where(db_models.Product.is_available)
+        """Fetch a pool of candidates using vector similarity, then shuffle with priority boost in SQL."""
+        cosine_dist = db_models.Product.embedding.cosine_distance(embedding)
+
+        # 1. Candidate Pool CTE
+        pool_stmt = (
+            select(
+                db_models.Product.id,
+                seller_models.Seller.has_membership,
+                seller_models.Seller.has_paid_ads,
+                cosine_dist.label("cosine_dist"),
+            )
+            .join(seller_models.Seller, db_models.Product.seller_id == seller_models.Seller.id)
+            .where(db_models.Product.is_available)
+        )
 
         if threshold is not None:
-            stmt = stmt.where(db_models.Product.embedding.cosine_distance(embedding) < threshold)
+            pool_stmt = pool_stmt.where(cosine_dist < threshold)
 
-        stmt = stmt.order_by(db_models.Product.embedding.cosine_distance(embedding)).limit(limit)
+        pool_stmt = pool_stmt.order_by(cosine_dist).limit(pool_size)
+        pool_cte = pool_stmt.cte("candidate_pool")
 
-        result = await self.session.execute(stmt)
+        # 2. Shuffled Selection
+        # Boost formula: (membership * 0.6) + (ads * 0.4) + RANDOM()
+        settings = get_settings()
+        priority_score = (
+            case((pool_cte.c.has_membership, settings.SELLER_MEMBERSHIP_BOOST), else_=0.0)
+            + case((pool_cte.c.has_paid_ads, settings.SELLER_PAID_ADS_BOOST), else_=0.0)
+            + sa_func.random()
+        )
+
+        final_ids_stmt = select(pool_cte.c.id).order_by(priority_score.desc()).limit(final_limit)
+
+        # 3. Final Fetch
+        result = await self.session.execute(
+            select(db_models.Product).where(db_models.Product.id.in_(final_ids_stmt))
+        )
         db_products = result.scalars().all()
+
+        # Re-map to domain (ordering might be lost in the 'in_' clause, but we wanted random anyway)
         return [self._to_domain(p) for p in db_products]
 
     async def search_semantic_near(
@@ -113,37 +148,55 @@ class PostgresProductRepository(repositories.ProductRepository):
         latitude: float,
         longitude: float,
         radius_m: int = 10000,
-        limit: int = 5,
+        pool_size: int = 20,
+        final_limit: int = 5,
         threshold: float | None = None,
     ) -> list[domain_models.Product]:
-        """Filter products to sellers with branches within radius_m, then rank by semantic similarity."""
+        """Filter to nearby sellers, fetch a pool, then shuffle with priority boost in SQL."""
         user_point = sa_func.ST_MakePoint(longitude, latitude)
+        cosine_dist = db_models.Product.embedding.cosine_distance(embedding)
 
-        # Subquery: distinct product IDs whose seller has a branch within radius
-        nearby_ids = (
-            select(db_models.Product.id)
+        # 1. Candidate Pool CTE (Nearby + Semantic)
+        pool_stmt = (
+            select(
+                db_models.Product.id,
+                seller_models.Seller.has_membership,
+                seller_models.Seller.has_paid_ads,
+                cosine_dist.label("cosine_dist"),
+            )
             .join(seller_models.Seller, db_models.Product.seller_id == seller_models.Seller.id)
             .join(branch_models.Branch, branch_models.Branch.seller_id == seller_models.Seller.id)
             .where(
                 db_models.Product.is_available,
                 sa_func.ST_DWithin(
                     branch_models.Branch.location,
-                    sa_func.cast(user_point, Geography),
+                    cast(user_point, Geography),
                     radius_m,
                 ),
             )
             .distinct()
-            .subquery()
         )
 
-        # Outer query: filter to nearby products, order by cosine distance
-        stmt = select(db_models.Product).where(db_models.Product.id.in_(select(nearby_ids.c.id)))
-
         if threshold is not None:
-            stmt = stmt.where(db_models.Product.embedding.cosine_distance(embedding) < threshold)
+            pool_stmt = pool_stmt.where(cosine_dist < threshold)
 
-        stmt = stmt.order_by(db_models.Product.embedding.cosine_distance(embedding)).limit(limit)
+        pool_stmt = pool_stmt.order_by(cosine_dist).limit(pool_size)
+        pool_cte = pool_stmt.cte("nearby_pool")
 
-        result = await self.session.execute(stmt)
+        # 2. Shuffled Selection
+        settings = get_settings()
+        priority_score = (
+            case((pool_cte.c.has_membership, settings.SELLER_MEMBERSHIP_BOOST), else_=0.0)
+            + case((pool_cte.c.has_paid_ads, settings.SELLER_PAID_ADS_BOOST), else_=0.0)
+            + sa_func.random()
+        )
+
+        final_ids_stmt = select(pool_cte.c.id).order_by(priority_score.desc()).limit(final_limit)
+
+        # 3. Final Fetch
+        result = await self.session.execute(
+            select(db_models.Product).where(db_models.Product.id.in_(final_ids_stmt))
+        )
         db_products = result.scalars().all()
+
         return [self._to_domain(p) for p in db_products]

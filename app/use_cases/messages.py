@@ -78,7 +78,7 @@ class MessageUseCases:
                 await self.message_repo.create(outgoing)
                 return
 
-            last_messages = await self.message_repo.get_last_messages(user.id, 5)
+            last_messages = await self.message_repo.get_last_messages(user.id, 3)
 
             context = {
                 "user": {"name": user.name, "external_id": user.external_id},
@@ -94,11 +94,6 @@ class MessageUseCases:
             logger.info(f"Intent resolution for intent {intent_result.intent} took {time.time() - t0}s")
 
             response_text = intent_result.response_text or "No entendí, ¿podrías repetir?"
-
-            if intent_result.intent == "Order food" and intent_result.confidence < 0.7:
-                response_text = (
-                    "No estoy seguro de qué quieres pedir. ¿Podrías ser más específico? (e.g. 'Quiero un Jugo Verde')"
-                )
 
             # ── Send main text reply ─────────────────────────────────────────
             await self.messaging_service.send_message(msg.sender_id, response_text)
@@ -127,6 +122,8 @@ class MessageUseCases:
 
                 settings = get_settings()
                 threshold = settings.RECOMMENDATION_SEMANTIC_SIMILARITY_THRESHOLD
+                pool_size = settings.RECOMMENDATION_POOL_SIZE
+                final_limit = settings.RECOMMENDATION_FINAL_LIMIT
                 # Threshold of 0.3 means we want a high cosine similarity (> 0.7), we are using 0.4 to be a bit more flexible in matching products/services that may not be an exact match but still relevant to the user's intent and the AI's response.
                 # Limit to top 3 results to avoid spamming the user
                 if user.last_latitude is not None and user.last_longitude is not None:
@@ -137,18 +134,19 @@ class MessageUseCases:
                         latitude=user.last_latitude,
                         longitude=user.last_longitude,
                         radius_m=radius_m,
-                        limit=3,
+                        pool_size=pool_size,
+                        final_limit=final_limit,
                         threshold=threshold,
                     )
                     # Fallback: if no nearby products, try global search
                     if not recommended_products:
                         logger.info("No nearby products found, falling back to global semantic search.")
                         recommended_products = await self.product_repo.search_semantic(
-                            rich_query_embedding, limit=3, threshold=threshold
+                            rich_query_embedding, pool_size=pool_size, final_limit=final_limit, threshold=threshold
                         )
                 else:
                     recommended_products = await self.product_repo.search_semantic(
-                        rich_query_embedding, limit=3, threshold=threshold
+                        rich_query_embedding, pool_size=pool_size, final_limit=final_limit, threshold=threshold
                     )
 
                 if recommended_products and len(recommended_products) > 0:

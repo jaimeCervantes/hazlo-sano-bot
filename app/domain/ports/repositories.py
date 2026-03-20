@@ -78,9 +78,13 @@ class ProductRepository(ABC):
 
     @abstractmethod
     async def search_semantic(
-        self, embedding: list[float], limit: int = 5, threshold: float | None = None
+        self,
+        embedding: list[float],
+        pool_size: int = 20,
+        final_limit: int = 5,
+        threshold: float | None = None,
     ) -> list[Product]:
-        """Search products using vector similarity."""
+        """Search products using vector similarity with diversity sampling."""
         pass
 
     @abstractmethod
@@ -90,10 +94,11 @@ class ProductRepository(ABC):
         latitude: float,
         longitude: float,
         radius_m: int = 10000,
-        limit: int = 5,
+        pool_size: int = 20,
+        final_limit: int = 5,
         threshold: float | None = None,
     ) -> list[Product]:
-        """Search products using vector similarity, filtered to sellers with branches within radius_m metres."""
+        """Search products using vector similarity with diversity sampling, filtered to nearby sellers."""
         pass
 
 

@@ -32,13 +32,17 @@ async def test_search_semantic_calls_database_with_correct_ordering():
     query_embedding = [0.1] * 768
 
     # Act
-    results = await repo.search_semantic(query_embedding, limit=5)
+    results = await repo.search_semantic(query_embedding, pool_size=20, final_limit=5)
 
     # Assert
     assert len(results) == 1
     assert results[0].name == "Test Product"
-    # Verify the SQL construction used cosine_distance
-    args, kwargs = mock_session.execute.call_args
-    query = args[0]
-    # In SQLAlchemy 2.0, we check the query structure
-    assert "<=>" in str(query)
+
+    # Verify the SQL construction used CTE (WITH) and random()
+    from sqlalchemy.dialects import postgresql
+    args, _ = mock_session.execute.call_args
+    query = str(args[0].compile(dialect=postgresql.dialect())).lower()
+
+    assert "with candidate_pool as" in query
+    assert "random()" in query
+    assert "limit" in query
