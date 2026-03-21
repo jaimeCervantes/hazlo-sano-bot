@@ -46,3 +46,29 @@ async def test_search_semantic_calls_database_with_correct_ordering():
     assert "with candidate_pool as" in query
     assert "random()" in query
     assert "limit" in query
+
+
+@pytest.mark.asyncio
+async def test_search_semantic_with_exclude_ids():
+    # Mock session
+    mock_session = AsyncMock()
+    mock_result = MagicMock()
+    mock_result.scalars.return_value.all.return_value = []
+    mock_session.execute.return_value = mock_result
+
+    repo = PostgresProductRepository(mock_session)
+    query_embedding = [0.1] * 768
+    exclude_ids = [uuid.uuid4(), uuid.uuid4()]
+
+    # Act
+    await repo.search_semantic(query_embedding, exclude_ids=exclude_ids)
+
+    # Assert
+    from sqlalchemy.dialects import postgresql
+    args, _ = mock_session.execute.call_args
+    query = str(args[0].compile(dialect=postgresql.dialect())).lower()
+
+    # Verify that the query contains the NOT IN filter
+    assert "not in" in query
+    # Check that it's excluding the IDs (though they are parameters, so we check for them)
+    assert "products.id" in query

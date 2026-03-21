@@ -116,3 +116,8 @@ class FacebookClient(MessagingService):
                     logger.error("Response body: %s", response.text)
                 logger.error(traceback.format_exc())
                 return False
+
+    async def send_options_message(self, to: str, text: str, options: list[dict[str, str]]) -> bool:
+        """Fallback for Facebook: sends as plain text list for now."""
+        content = text + "\n\n" + "\n".join([f"• {opt['title']}" for opt in options])
+        return await self.send_message(to, content)

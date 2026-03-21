@@ -4,7 +4,18 @@ from .branch import Branch
 from .message import Message
 from .order import Order
 from .product import Product
+from .recommendation import ProductRecommendation
 from .seller import Seller
 from .user import User
 
-__all__ = ["Base", "User", "Seller", "Branch", "Message", "Order", "Product", "AiTrainingLog"]
+__all__ = [
+    "Base",
+    "User",
+    "Seller",
+    "Branch",
+    "Message",
+    "Order",
+    "Product",
+    "AiTrainingLog",
+    "ProductRecommendation",
+]

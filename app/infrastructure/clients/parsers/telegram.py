@@ -16,9 +16,31 @@ class TelegramPayloadParser:
             # Telegram 'update' object
             # https://core.telegram.org/bots/api#update
 
+            callback_query = payload.get("callback_query")
+            if callback_query:
+                user = callback_query.get("from")
+                sender_id = str(user.get("id")) if user else None
+                first_name = user.get("first_name", "") if user else ""
+                last_name = user.get("last_name", "") if user else ""
+                sender_name = f"{first_name} {last_name}".strip() or "User"
+                callback_data = callback_query.get("data")
+                message_id = callback_query.get("message", {}).get("message_id", "cb_query")
+
+                if not sender_id:
+                    return None
+
+                return IncomingMessage(
+                    channel=MessageChannel.TELEGRAM,
+                    sender_id=sender_id,
+                    sender_name=sender_name,
+                    text="[Botón pulsado]",
+                    external_message_id=f"cb_{message_id}",
+                    callback_data=callback_data,
+                )
+
             message = payload.get("message")
             if not message:
-                # Could be an edited_message, callback_query, etc.
+                # Could be an edited_message, etc.
                 return None
 
             chat = message.get("chat")

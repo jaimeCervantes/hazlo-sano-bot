@@ -95,10 +95,14 @@ def client(
     app.dependency_overrides[dependencies.get_user_repository] = lambda: mock_user_repo
     app.dependency_overrides[dependencies.get_message_repository] = lambda: mock_message_repo
     app.dependency_overrides[dependencies.get_whatsapp_messaging_service] = lambda: mock_whatsapp_service
+    app.dependency_overrides[dependencies.get_facebook_messaging_service] = lambda: mock_whatsapp_service
+    app.dependency_overrides[dependencies.get_telegram_messaging_service] = lambda: mock_whatsapp_service
+    
     app.dependency_overrides[dependencies.get_whatsapp_intent_resolver] = lambda: mock_intent_resolver
     app.dependency_overrides[dependencies.get_telegram_intent_resolver] = lambda: mock_intent_resolver
     app.dependency_overrides[dependencies.get_facebook_intent_resolver] = lambda: mock_intent_resolver
     app.dependency_overrides[dependencies.get_embedding_service] = lambda: mock_embedding_service
+    app.dependency_overrides[dependencies.get_recommendation_repository] = lambda: MagicMock()
 
     # Mock product and order repos if needed, but for now we need use_cases
     # Since use_cases in the endpoint is a dependency, we MUST override it too
@@ -107,11 +111,14 @@ def client(
         user_repo=mock_user_repo,
         messaging_service=mock_whatsapp_service,
         intent_resolver=mock_intent_resolver,
-        product_repo=MagicMock(),  # we can use MagicMock for these since they are internal to use_cases
+        product_repo=MagicMock(),
         order_repo=MagicMock(),
         embedding_service=mock_embedding_service,
+        recommendation_repo=MagicMock(),
     )
     app.dependency_overrides[dependencies.get_whatsapp_message_use_cases] = lambda: mock_use_cases
+    app.dependency_overrides[dependencies.get_facebook_message_use_cases] = lambda: mock_use_cases
+    app.dependency_overrides[dependencies.get_telegram_message_use_cases] = lambda: mock_use_cases
 
     with TestClient(app) as client:
         yield client

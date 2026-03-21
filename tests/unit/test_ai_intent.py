@@ -73,6 +73,7 @@ async def test_message_use_case_add_item_intent():
         mock_product_repo,
         mock_order_repo,
         mock_embedding_service,
+        AsyncMock(),
     )
 
     incoming = IncomingMessage(
@@ -100,8 +101,8 @@ async def test_message_use_case_add_item_intent():
     # Should send the product message since intent is 'Order food' and product is found
     mock_messaging.send_product_message.assert_awaited_with("123", product)
 
-    # Verify that an outgoing message was created
-    assert mock_message_repo.create.call_count == 2  # 1 incoming, 1 outgoing
+    # Verify that messages were created: 1 incoming, 1 outgoing AI response, 1 outgoing product message
+    assert mock_message_repo.create.call_count == 3
 
 
 @pytest.mark.asyncio

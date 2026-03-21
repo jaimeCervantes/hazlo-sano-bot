@@ -101,6 +101,11 @@ class WhatsAppClient(WhatsAppService):
                 logger.error(traceback.format_exc())
                 return False
 
+    async def send_options_message(self, to: str, text: str, options: list[dict[str, str]]) -> bool:
+        """Fallback for WhatsApp: sends as plain text list for now."""
+        content = text + "\n\n" + "\n".join([f"• {opt['title']}" for opt in options])
+        return await self.send_message(to, content)
+
     def format_whatsapp_number(self, phone: str) -> str:
         cleaned = "".join(filter(str.isdigit, phone))
         if cleaned.startswith("521") and len(cleaned) == 13:

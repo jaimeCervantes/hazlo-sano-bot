@@ -16,6 +16,7 @@ dependencies = [
     "pgvector",
     "geoalchemy2",
     "shapely",
+    "tzdata>=2025.3",
 ]
 
 [dependency-groups]

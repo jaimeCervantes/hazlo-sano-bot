@@ -1,5 +1,6 @@
 import uuid
 from abc import ABC, abstractmethod
+from typing import Any
 
 from app.domain.models.ai_log import AiTrainingLog
 from app.domain.models.message import Message, MessageBase
@@ -83,6 +84,7 @@ class ProductRepository(ABC):
         pool_size: int = 20,
         final_limit: int = 5,
         threshold: float | None = None,
+        exclude_ids: list[uuid.UUID] | None = None,
     ) -> list[Product]:
         """Search products using vector similarity with diversity sampling."""
         pass
@@ -97,6 +99,7 @@ class ProductRepository(ABC):
         pool_size: int = 20,
         final_limit: int = 5,
         threshold: float | None = None,
+        exclude_ids: list[uuid.UUID] | None = None,
     ) -> list[Product]:
         """Search products using vector similarity with diversity sampling, filtered to nearby sellers."""
         pass
@@ -109,4 +112,25 @@ class AiTrainingLogRepository(ABC):
 
     @abstractmethod
     async def update(self, log: AiTrainingLog) -> AiTrainingLog:
+        pass
+
+
+class RecommendationRepository(ABC):
+    @abstractmethod
+    async def create(
+        self,
+        user_id: uuid.UUID,
+        intent: str,
+        query: str | None = None,
+        message_id: uuid.UUID | None = None,
+        product_ids: list[uuid.UUID] | None = None,
+    ) -> Any:
+        pass
+
+    @abstractmethod
+    async def get_last_by_user(self, user_id: uuid.UUID) -> Any:
+        pass
+
+    @abstractmethod
+    async def add_product_ids(self, recommendation_id: uuid.UUID, product_ids: list[uuid.UUID]) -> None:
         pass

@@ -13,6 +13,7 @@ from app.infrastructure.db.repositories.ai_log import PostgresAiTrainingLogRepos
 from app.infrastructure.db.repositories.message import PostgresMessageRepository
 from app.infrastructure.db.repositories.order import PostgresOrderRepository
 from app.infrastructure.db.repositories.product import PostgresProductRepository
+from app.infrastructure.db.repositories.recommendation import PostgresRecommendationRepository
 from app.infrastructure.db.repositories.user import PostgresUserRepository
 from app.use_cases.messages import MessageUseCases
 from app.use_cases.products import ProductUseCases
@@ -36,6 +37,10 @@ async def get_product_repository(session: AsyncSession = Depends(get_db)) -> rep
 
 async def get_ai_log_repository(session: AsyncSession = Depends(get_db)) -> repositories.AiTrainingLogRepository:
     return PostgresAiTrainingLogRepository(session)
+
+
+async def get_recommendation_repository(session: AsyncSession = Depends(get_db)) -> repositories.RecommendationRepository:
+    return PostgresRecommendationRepository(session)
 
 
 async def get_whatsapp_messaging_service(settings=Depends(get_settings)) -> services.MessagingService:
@@ -108,6 +113,7 @@ async def get_whatsapp_message_use_cases(
     product_repo=Depends(get_product_repository),
     order_repo=Depends(get_order_repository),
     embedding_service=Depends(get_embedding_service),
+    recommendation_repo=Depends(get_recommendation_repository),
 ) -> MessageUseCases:
     return MessageUseCases(
         message_repo=message_repo,
@@ -117,6 +123,7 @@ async def get_whatsapp_message_use_cases(
         product_repo=product_repo,
         order_repo=order_repo,
         embedding_service=embedding_service,
+        recommendation_repo=recommendation_repo,
     )
 
 
@@ -128,6 +135,7 @@ async def get_facebook_message_use_cases(
     product_repo: repositories.ProductRepository = Depends(get_product_repository),
     order_repo: repositories.OrderRepository = Depends(get_order_repository),
     embedding_service: services.EmbeddingService = Depends(get_embedding_service),
+    recommendation_repo: repositories.RecommendationRepository = Depends(get_recommendation_repository),
 ) -> MessageUseCases:
     return MessageUseCases(
         message_repo=message_repo,
@@ -137,6 +145,7 @@ async def get_facebook_message_use_cases(
         product_repo=product_repo,
         order_repo=order_repo,
         embedding_service=embedding_service,
+        recommendation_repo=recommendation_repo,
     )
 
 
@@ -148,6 +157,7 @@ async def get_telegram_message_use_cases(
     product_repo: repositories.ProductRepository = Depends(get_product_repository),
     order_repo: repositories.OrderRepository = Depends(get_order_repository),
     embedding_service: services.EmbeddingService = Depends(get_embedding_service),
+    recommendation_repo: repositories.RecommendationRepository = Depends(get_recommendation_repository),
 ) -> MessageUseCases:
     return MessageUseCases(
         message_repo=message_repo,
@@ -157,6 +167,7 @@ async def get_telegram_message_use_cases(
         product_repo=product_repo,
         order_repo=order_repo,
         embedding_service=embedding_service,
+        recommendation_repo=recommendation_repo,
     )
 
 

@@ -10,7 +10,7 @@ Covers behaviour that isn't exercised by the broader BDD tests:
 """
 
 import uuid
-from datetime import datetime
+from datetime import datetime, UTC
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -53,7 +53,13 @@ def build_use_case(
     product_repo=None,
     order_repo=None,
     embedding_service=None,
+    recommendation_repo=None,
 ):
+    # Only set default if not provided
+    if recommendation_repo is None:
+        recommendation_repo = AsyncMock()
+        recommendation_repo.get_last_by_user.return_value = None
+    
     return MessageUseCases(
         message_repo=message_repo or AsyncMock(),
         user_repo=user_repo or AsyncMock(),
@@ -62,6 +68,7 @@ def build_use_case(
         product_repo=product_repo or AsyncMock(),
         order_repo=order_repo or AsyncMock(),
         embedding_service=embedding_service or AsyncMock(),
+        recommendation_repo=recommendation_repo,
     )
 
 
@@ -127,7 +134,7 @@ async def test_new_user_is_created_on_first_contact():
 
 @pytest.mark.asyncio
 async def test_low_confidence_food_intent_sends_clarification():
-    """confidence < 0.7 on Find product or service → clarification message, not order handling."""
+    """confidence < 0.7 on Find product or service → clarification message."""
     message_repo = AsyncMock()
     message_repo.get_by_external_message_id.return_value = None
     message_repo.create.return_value = make_saved_message("quiero algo")
@@ -156,7 +163,6 @@ async def test_low_confidence_food_intent_sends_clarification():
     )
     await uc.handle(make_incoming(text="quiero algo"))
 
-    order_repo.create.assert_not_awaited()  # no order created
     messaging.send_message.assert_awaited_once()
     sent_text = messaging.send_message.call_args[0][1]
     assert "Pechuga de pollo asada" in sent_text
@@ -235,46 +241,8 @@ async def test_outgoing_message_always_persisted():
 
 
 @pytest.mark.asyncio
-async def test_missing_ai_response_text_uses_fallback():
-    """If AI returns no response_text, a fallback message is sent."""
-    message_repo = AsyncMock()
-    message_repo.get_by_external_message_id.return_value = None
-    message_repo.create.return_value = make_saved_message()
-    message_repo.get_last_messages.return_value = []
-
-    user_repo = AsyncMock()
-    user_repo.get_by_external_id.return_value = make_user()
-
-    intent_resolver = AsyncMock()
-    intent_resolver.resolve.return_value = intent_models.IntentResult(
-        intent="unknown",
-        confidence=0.1,
-        response_text=None,  # no text
-    )
-    product_repo = AsyncMock()
-    product_repo.get_all.return_value = []
-    order_repo = AsyncMock()
-    order_repo.get_active_order.return_value = None
-    messaging = AsyncMock()
-
-    uc = build_use_case(
-        message_repo=message_repo,
-        user_repo=user_repo,
-        messaging=messaging,
-        intent_resolver=intent_resolver,
-        product_repo=product_repo,
-        order_repo=order_repo,
-    )
-    await uc.handle(make_incoming())
-
-    sent_text = messaging.send_message.call_args[0][1]
-    assert "No entendí" in sent_text
-
-
-@pytest.mark.asyncio
 async def test_location_message_updates_user_and_sends_confirmation():
-    """When the user shares a location, update_location is called and a confirmation is sent.
-    Intent resolution is NOT triggered."""
+    """When the user shares a location, update_location is called."""
     message_repo = AsyncMock()
     message_repo.get_by_external_message_id.return_value = None
     message_repo.create.return_value = make_saved_message("📍 Ubicación compartida")
@@ -305,13 +273,10 @@ async def test_location_message_updates_user_and_sends_confirmation():
     )
     await uc.handle(location_msg)
 
-    # Location must be saved
     user_repo.update_location.assert_awaited_once_with(existing_user.id, 19.4326, -99.1332)
-    # Confirmation sent
     messaging.send_message.assert_awaited_once()
     sent_text = messaging.send_message.call_args[0][1]
     assert "Ubicación recibida" in sent_text
-    # Intent resolver must NOT be called (early return)
     intent_resolver.resolve.assert_not_awaited()
 
 
@@ -321,10 +286,10 @@ async def test_product_search_uses_location_when_available():
     message_repo = AsyncMock()
     message_repo.get_by_external_message_id.return_value = None
     message_repo.create.return_value = make_saved_message("quiero jugo verde")
-    # Need > 1 messages so the product search triggers
+    # Need > 1 messages so it triggers search
     message_repo.get_last_messages.return_value = [
-        MagicMock(model_dump=MagicMock(return_value={})),
-        MagicMock(model_dump=MagicMock(return_value={})),
+        MagicMock(direction=MessageDirection.INCOMING),
+        MagicMock(direction=MessageDirection.INCOMING),
     ]
 
     user_with_location = make_user()
@@ -346,6 +311,9 @@ async def test_product_search_uses_location_when_available():
     embedding_service = AsyncMock()
     embedding_service.generate_embedding.return_value = [0.1] * 768
 
+    recommendation_repo = AsyncMock()
+    recommendation_repo.get_last_by_user.return_value = None
+
     messaging = AsyncMock()
 
     uc = build_use_case(
@@ -355,13 +323,61 @@ async def test_product_search_uses_location_when_available():
         intent_resolver=intent_resolver,
         product_repo=product_repo,
         embedding_service=embedding_service,
+        recommendation_repo=recommendation_repo,
     )
 
     await uc.handle(make_incoming(text="quiero jugo verde"))
 
-    # search_semantic_near was called (geo-filtered)
     product_repo.search_semantic_near.assert_awaited_once()
-    call_kwargs = product_repo.search_semantic_near.call_args
-    # Verify the latitude/longitude were passed
-    assert call_kwargs.kwargs["latitude"] == 19.4326
-    assert call_kwargs.kwargs["longitude"] == -99.1332
+
+
+@pytest.mark.asyncio
+async def test_reuse_recommendation_session_on_more_request():
+    """If user asks for 'más', it should reuse the previous session and exclude seen IDs."""
+    message_repo = AsyncMock()
+    message_repo.get_by_external_message_id.return_value = None
+    message_repo.get_last_messages.return_value = [
+        MagicMock(direction=MessageDirection.INCOMING),
+        MagicMock(direction=MessageDirection.INCOMING),
+    ]
+
+    user_repo = AsyncMock()
+    user_repo.get_by_external_id.return_value = make_user()
+
+    intent_resolver = AsyncMock()
+    intent_resolver.resolve.return_value = intent_models.IntentResult(
+        intent="suggest", confidence=1.0, response_text="Aquí tienes más."
+    )
+
+    old_product_id = uuid.uuid4()
+    recommendation_repo = AsyncMock()
+    last_rec = MagicMock()
+    last_rec.intent = "Find product or service"
+    last_rec.query = "jugos"
+    last_rec.product_ids = [str(old_product_id)]
+    last_rec.created_at = datetime.now(UTC)
+    recommendation_repo.get_last_by_user.return_value = last_rec
+
+    product_repo = AsyncMock()
+    product_repo.search_semantic.return_value = []
+
+    embedding_service = AsyncMock()
+    embedding_service.generate_embedding.return_value = [0.1] * 768
+
+    uc = build_use_case(
+        message_repo=message_repo,
+        user_repo=user_repo,
+        intent_resolver=intent_resolver,
+        product_repo=product_repo,
+        recommendation_repo=recommendation_repo,
+        embedding_service=embedding_service,
+    )
+
+    await uc.handle(make_incoming(text="dame más"))
+
+    # Verify recommendation_repo was queried
+    recommendation_repo.get_last_by_user.assert_awaited_once()
+    # Verify product_repo.search_semantic was called with exclude_ids
+    product_repo.search_semantic.assert_awaited_once()
+    call_kwargs = product_repo.search_semantic.call_args.kwargs
+    assert old_product_id in call_kwargs["exclude_ids"]

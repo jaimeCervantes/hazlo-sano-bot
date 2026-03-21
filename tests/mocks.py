@@ -19,10 +19,10 @@ class InMemoryUserRepository(ports.UserRepository):
 
     async def create(self, user: user_models.UserBase) -> user_models.User:
         new_user = user_models.User(
-            id=self.current_id,
+            id=uuid.uuid4(),
             external_id=user.external_id,
             name=user.name,
-            created_at=datetime.now(ZoneInfo("America/Mexico_City")),
+            created_at=datetime.now(UTC),
         )
         self.users[user.external_id] = new_user
         self.current_id += 1
@@ -45,7 +45,7 @@ class InMemoryMessageRepository(ports.MessageRepository):
 
     async def create(self, message: message_models.MessageBase) -> message_models.Message:
         new_message = message_models.Message(
-            id=self.current_id,
+            id=uuid.uuid4(),
             user_id=message.user_id,
             type=message.type,
             content=message.content,
@@ -53,10 +53,9 @@ class InMemoryMessageRepository(ports.MessageRepository):
             channel=message.channel,
             metadata=message.metadata,
             external_message_id=message.external_message_id,
-            timestamp=datetime.now(ZoneInfo("America/Mexico_City")),
+            timestamp=datetime.now(UTC),
         )
         self.messages.append(new_message)
-        self.current_id += 1
         return new_message
 
     async def get_by_id(self, message_id: int) -> message_models.Message | None:
@@ -89,6 +88,10 @@ class MockWhatsAppService(service_ports.MessagingService):
     async def send_product_message(self, to: str, product) -> bool:
         print(f"Mock send_product_message called with to: {to}, product: {product.name}")
         self.sent_products.append({"to": to, "product": product})
+        return True
+
+    async def send_options_message(self, to: str, text: str, options: list[dict[str, str]]) -> bool:
+        print(f"Mock send_options_message called with to: {to}, text: {text}, options: {options}")
         return True
 
     async def start_typing_indicator(self, to: str, message_id: str | None = None) -> None:

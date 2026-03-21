@@ -100,6 +100,7 @@ class PostgresProductRepository(repositories.ProductRepository):
         pool_size: int = 20,
         final_limit: int = 5,
         threshold: float | None = None,
+        exclude_ids: list[uuid.UUID] | None = None,
     ) -> list[domain_models.Product]:
         """Fetch a pool of candidates using vector similarity, then shuffle with priority boost in SQL."""
         cosine_dist = db_models.Product.embedding.cosine_distance(embedding)
@@ -116,6 +117,9 @@ class PostgresProductRepository(repositories.ProductRepository):
             .where(db_models.Product.is_available)
         )
 
+        if exclude_ids:
+            pool_stmt = pool_stmt.where(db_models.Product.id.not_in(exclude_ids))
+
         if threshold is not None:
             pool_stmt = pool_stmt.where(cosine_dist < threshold)
 
@@ -127,7 +131,7 @@ class PostgresProductRepository(repositories.ProductRepository):
         settings = get_settings()
         priority_score = (
             case((pool_cte.c.has_membership, settings.SELLER_MEMBERSHIP_BOOST), else_=0.0)
-            + case((pool_cte.c.has_paid_ads, settings.SELLER_PAID_ADS_BOOST), else_=0.0)
+            + case((pool_cte.c.has_paid_ads, settings.SELLER_ADS_BOOST), else_=0.0)
             + sa_func.random()
         )
 
@@ -151,6 +155,7 @@ class PostgresProductRepository(repositories.ProductRepository):
         pool_size: int = 20,
         final_limit: int = 5,
         threshold: float | None = None,
+        exclude_ids: list[uuid.UUID] | None = None,
     ) -> list[domain_models.Product]:
         """Filter to nearby sellers, fetch a pool, then shuffle with priority boost in SQL."""
         user_point = sa_func.ST_MakePoint(longitude, latitude)
@@ -177,6 +182,9 @@ class PostgresProductRepository(repositories.ProductRepository):
             .distinct()
         )
 
+        if exclude_ids:
+            pool_stmt = pool_stmt.where(db_models.Product.id.not_in(exclude_ids))
+
         if threshold is not None:
             pool_stmt = pool_stmt.where(cosine_dist < threshold)
 
@@ -187,7 +195,7 @@ class PostgresProductRepository(repositories.ProductRepository):
         settings = get_settings()
         priority_score = (
             case((pool_cte.c.has_membership, settings.SELLER_MEMBERSHIP_BOOST), else_=0.0)
-            + case((pool_cte.c.has_paid_ads, settings.SELLER_PAID_ADS_BOOST), else_=0.0)
+            + case((pool_cte.c.has_paid_ads, settings.SELLER_ADS_BOOST), else_=0.0)
             + sa_func.random()
         )
 

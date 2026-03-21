@@ -55,5 +55,6 @@ class IncomingMessage(BaseModel):
     sender_name: str
     text: str
     external_message_id: str  # platform's own message ID — used for deduplication
+    callback_data: str | None = None  # payload from button clicks (e.g. "more_recommendations")
     latitude: float | None = None  # populated when user shares a location
     longitude: float | None = None

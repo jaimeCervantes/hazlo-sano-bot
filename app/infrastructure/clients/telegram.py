@@ -278,3 +278,34 @@ class TelegramClient(MessagingService):
                 return await self.send_message(
                     to, f"{product.name}\nPrecio: ${product.price:.2f}\n{product.product_url or ''}"
                 )
+
+    async def send_options_message(self, to: str, text: str, options: list[dict[str, str]]) -> bool:
+        """Send a message with inline buttons in Telegram."""
+        safe_text = escape_markdown_v2(text)
+        
+        keyboard = []
+        for opt in options:
+            keyboard.append([{"text": opt["title"], "callback_data": opt["id"]}])
+            
+        data = {
+            "chat_id": to,
+            "text": safe_text,
+            "parse_mode": "MarkdownV2",
+            "reply_markup": {"inline_keyboard": keyboard}
+        }
+        
+        async with httpx.AsyncClient() as client:
+            try:
+                response = await client.post(f"{self.api_url}/sendMessage", json=data)
+                response.raise_for_status()
+                return True
+            except httpx.HTTPError as e:
+                logger.error("Error sending Telegram options message: %s", e)
+                # Fallback to plain text if MarkdownV2 fails
+                try:
+                    plain_data = {"chat_id": to, "text": text, "reply_markup": {"inline_keyboard": keyboard}}
+                    response = await client.post(f"{self.api_url}/sendMessage", json=plain_data)
+                    response.raise_for_status()
+                    return True
+                except httpx.HTTPError:
+                    return False

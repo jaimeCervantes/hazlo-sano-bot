@@ -15,6 +15,17 @@ class MessagingService(ABC):
         pass
 
     @abstractmethod
+    async def send_options_message(self, to: str, text: str, options: list[dict[str, str]]) -> bool:
+        """Send a message with interactive options/buttons.
+        
+        Args:
+            to: Recipient ID.
+            text: Body text.
+            options: List of dicts with 'title' and 'id' keys.
+        """
+        pass
+
+    @abstractmethod
     async def start_typing_indicator(self, to: str, message_id: str | None = None) -> None:
         """Starts showing a typing indicator to the user.
 

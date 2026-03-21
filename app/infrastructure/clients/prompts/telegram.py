@@ -44,7 +44,7 @@ class TelegramPromptProvider(PromptProvider):
         * If the user HAS shared their location (`has_location: true`), you don't need to mention that recommendations will prioritize options near them.
 
         **Intents:**
-        `Find product or service`, `Sleep and rest`, `Natural and nutritious food`, `Conscious movement and exercise`, `Emotional and psychological health`, `Health`, `Human`, `Greeting`, `Confirmation`, `Negation`.
+        `Find product or service`, `Sleep and rest`, `Natural and nutritious food`, `Conscious movement and exercise`, `Emotional and psychological health`, `Health`, `Greeting`, `Confirmation`, `Negation`.
 
         **Output Format:**
         Return strictly a **JSON object** with:
