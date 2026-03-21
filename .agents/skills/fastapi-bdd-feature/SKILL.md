@@ -92,6 +92,7 @@ You already know PEP 8, Clean Code, Clean Architecture and SOLID principles. App
 - **Docstrings:** Use Google-style docstrings ONLY for complex business logic. Do not write obvious docstrings for simple getters/setters.
 - **Error Handling:** Never return generic 500 errors. Catch specific exceptions in the `app` layer and return structured JSON responses.
 - **Naming:** Variables and functions `MUST` be in `snake_case`. Classes in `PascalCase`.
+- **Refactoring and Clean Architecture:** If a file (especially a use case or service) grows too long or takes on multiple responsibilities, proactively propose and execute a refactoring to split it into a cohesive package with smaller, single-responsibility modules.
 
 ## Migration rule
 

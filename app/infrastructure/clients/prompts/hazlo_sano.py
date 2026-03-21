@@ -28,7 +28,8 @@ class HazloSanoPromptProvider(PromptProvider):
         **Response Instructions (WhatsApp Format):**
 
         * **If the user message is unclear or no related to the 4 pillars**, use the help guide.
-        * **On first message**, always greet the user and explain the 4 pillars of Hazlo Sano.
+        * **On first message** (i.e. when there are no last messages), greet the user and briefly mention the 4 pillars.
+        * **If there is a conversation history** (i.e. last messages exist), DO NOT explain the 4 pillars and DO NOT greet again unless explicitly asked.
         * **NO Tables.** Use descriptive lists with emojis and bold text.
         * **Structure:** Use BOLD CAPS for headers and titles. Use list, step and priorities.
         * **Separators:** Instead of long dashed lines, use a double line break to create white space between sections.

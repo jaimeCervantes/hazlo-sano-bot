@@ -69,6 +69,7 @@ This repository is a Python backend only. Keep instructions here focused on pers
 - Follow existing repository conventions before introducing new patterns.
 - Add or update tests for behavior changes.
 - If SQLAlchemy models change, add an Alembic migration.
+- **Refactoring and Clean Architecture:** If a file (especially a use case or service) grows too long or takes on multiple responsibilities, proactively propose and execute a refactoring to split it into a cohesive package with smaller, single-responsibility modules (e.g., separating session logic, search configuration, and UI response handling).
 
 ## Default validation commands
 
