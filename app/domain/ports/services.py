@@ -59,12 +59,12 @@ class IntentResolver(ABC):
 
 class PromptProvider(ABC):
     @abstractmethod
-    def get_system_instruction(self) -> str:
+    async def get_system_instruction(self) -> str:
         """Return the static system instructions for the model."""
         pass
 
     @abstractmethod
-    def build_prompt(self, text: str, context: dict[str, Any] | None = None) -> str:
+    async def build_prompt(self, text: str, context: dict[str, Any] | None = None) -> str:
         """Build the dynamic user-specific prompt content."""
         pass
 

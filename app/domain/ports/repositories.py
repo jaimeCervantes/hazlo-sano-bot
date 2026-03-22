@@ -6,6 +6,7 @@ from app.domain.models.ai_log import AiTrainingLog
 from app.domain.models.message import Message, MessageBase
 from app.domain.models.order import Order, OrderBase
 from app.domain.models.product import Product
+from app.domain.models.prompt import Prompt
 from app.domain.models.user import User, UserBase
 
 
@@ -133,4 +134,14 @@ class RecommendationRepository(ABC):
 
     @abstractmethod
     async def add_product_ids(self, recommendation_id: uuid.UUID, product_ids: list[uuid.UUID]) -> None:
+        pass
+
+
+class PromptRepository(ABC):
+    @abstractmethod
+    async def get_by_name(self, name: str) -> Prompt | None:
+        pass
+
+    @abstractmethod
+    async def create(self, prompt: Prompt) -> Prompt:
         pass

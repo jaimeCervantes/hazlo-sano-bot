@@ -25,52 +25,60 @@ VALID_CONTEXT = {
 }
 
 
-def test_build_prompt_returns_string():
+@pytest.mark.asyncio
+async def test_build_prompt_returns_string():
     provider = HazloSanoPromptProvider()
-    result = provider.build_prompt("Hola", VALID_CONTEXT)
+    result = await provider.build_prompt("Hola", VALID_CONTEXT)
     assert isinstance(result, str)
     assert len(result) > 0
 
 
-def test_build_prompt_includes_user_message():
+@pytest.mark.asyncio
+async def test_build_prompt_includes_user_message():
     provider = HazloSanoPromptProvider()
-    result = provider.build_prompt("Quiero un jugo verde", VALID_CONTEXT)
+    result = await provider.build_prompt("Quiero un jugo verde", VALID_CONTEXT)
     assert "Quiero un jugo verde" in result
 
 
-def test_build_prompt_includes_user_name():
+@pytest.mark.asyncio
+async def test_build_prompt_includes_user_name():
     provider = HazloSanoPromptProvider()
-    result = provider.build_prompt("Hi", VALID_CONTEXT)
+    result = await provider.build_prompt("Hi", VALID_CONTEXT)
     assert "Test User" in result
 
 
-def test_build_prompt_includes_product_list():
+@pytest.mark.asyncio
+async def test_build_prompt_includes_product_list():
     provider = HazloSanoPromptProvider()
-    result = provider.build_prompt("Ver menú", VALID_CONTEXT)
+    result = await provider.build_prompt("Ver menú", VALID_CONTEXT)
     assert "Jugo Verde" in result
 
 
-def test_build_prompt_includes_last_messages():
+@pytest.mark.asyncio
+async def test_build_prompt_includes_last_messages():
     provider = HazloSanoPromptProvider()
-    result = provider.build_prompt("Hi", VALID_CONTEXT)
+    result = await provider.build_prompt("Hi", VALID_CONTEXT)
     assert "Hola" in result
 
 
-def test_build_prompt_with_no_context():
+@pytest.mark.asyncio
+async def test_build_prompt_with_no_context():
     """Should not raise — context is optional."""
     provider = HazloSanoPromptProvider()
-    result = provider.build_prompt("Hi", None)
+    result = await provider.build_prompt("Hi", None)
     assert isinstance(result, str)
 
 
-def test_build_prompt_with_active_order():
+@pytest.mark.asyncio
+async def test_build_prompt_with_active_order():
     provider = HazloSanoPromptProvider()
     ctx = {**VALID_CONTEXT, "active_order": {"id": 1, "items": [], "total": 0.0, "status": "draft"}}
-    result = provider.build_prompt("¿Qué llevo?", ctx)
+    result = await provider.build_prompt("¿Qué llevo?", ctx)
     assert isinstance(result, str)
 
 
-def test_build_prompt_uses_external_id_not_phone():
+@pytest.mark.asyncio
+async def test_build_prompt_uses_external_id_not_phone():
     """Regression test: context must use 'external_id', NOT 'phone'.
     If MessageUseCases ever renames the key again, this test will catch it.
     """
@@ -80,4 +88,4 @@ def test_build_prompt_uses_external_id_not_phone():
         "user": {"name": "Bad User", "phone": "5215550001234"},  # old key — must fail
     }
     with pytest.raises(KeyError):
-        provider.build_prompt("Hi", bad_context)
+        await provider.build_prompt("Hi", bad_context)

@@ -13,6 +13,7 @@ from app.infrastructure.db.repositories.ai_log import PostgresAiTrainingLogRepos
 from app.infrastructure.db.repositories.message import PostgresMessageRepository
 from app.infrastructure.db.repositories.order import PostgresOrderRepository
 from app.infrastructure.db.repositories.product import PostgresProductRepository
+from app.infrastructure.db.repositories.prompt import PostgresPromptRepository
 from app.infrastructure.db.repositories.recommendation import PostgresRecommendationRepository
 from app.infrastructure.db.repositories.user import PostgresUserRepository
 from app.use_cases.messages import MessageUseCases
@@ -43,6 +44,10 @@ async def get_recommendation_repository(session: AsyncSession = Depends(get_db))
     return PostgresRecommendationRepository(session)
 
 
+async def get_prompt_repository(session: AsyncSession = Depends(get_db)) -> repositories.PromptRepository:
+    return PostgresPromptRepository(session)
+
+
 async def get_whatsapp_messaging_service(settings=Depends(get_settings)) -> services.MessagingService:
     return WhatsAppClient(api_token=settings.WHATSAPP_API_TOKEN, phone_number_id=settings.WHATSAPP_PHONE_NUMBER_ID)
 
@@ -59,12 +64,20 @@ from app.infrastructure.clients.prompts.hazlo_sano import HazloSanoPromptProvide
 from app.infrastructure.clients.prompts.telegram import TelegramPromptProvider
 
 
-async def get_whatsapp_prompt_provider() -> services.PromptProvider:
-    return HazloSanoPromptProvider()
+async def get_whatsapp_prompt_provider(
+    prompt_repo: repositories.PromptRepository = Depends(get_prompt_repository),
+    settings: Settings = Depends(get_settings),
+) -> services.PromptProvider:
+    name = getattr(settings, "WHATSAPP_SYSTEM_INSTRUCTIONS_NAME", "hazlo_sano")
+    return HazloSanoPromptProvider(prompt_repo, prompt_name=name)
 
 
-async def get_telegram_prompt_provider() -> services.PromptProvider:
-    return TelegramPromptProvider()
+async def get_telegram_prompt_provider(
+    prompt_repo: repositories.PromptRepository = Depends(get_prompt_repository),
+    settings: Settings = Depends(get_settings),
+) -> services.PromptProvider:
+    name = getattr(settings, "TELEGRAM_SYSTEM_INSTRUCTIONS_NAME", "telegram")
+    return TelegramPromptProvider(prompt_repo, prompt_name=name)
 
 
 async def _get_intent_resolver(

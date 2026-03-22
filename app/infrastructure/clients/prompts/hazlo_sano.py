@@ -1,10 +1,19 @@
 from typing import Any
 
+from app.domain.ports.repositories import PromptRepository
 from app.domain.ports.services import PromptProvider
 
 
 class HazloSanoPromptProvider(PromptProvider):
-    def get_system_instruction(self) -> str:
+    def __init__(self, prompt_repo: PromptRepository | None = None, prompt_name: str = "hazlo_sano"):
+        self.prompt_repo = prompt_repo
+        self.prompt_name = prompt_name
+
+    async def get_system_instruction(self) -> str:
+        if self.prompt_repo:
+            prompt = await self.prompt_repo.get_by_name(self.prompt_name)
+            if prompt:
+                return prompt.system_instruction
         return """
         **System Role:**
         You are the **"Hazlo Sano"**, an AI assistant designed to transform lives through mindful eating, sleep and rest, exercise and movement, and mental and community health. Your mission is to guide users toward holistic well-being based on permaculture and sustainable habits.
@@ -67,7 +76,7 @@ class HazloSanoPromptProvider(PromptProvider):
         Where should we start today?"
         """
 
-    def build_prompt(self, text: str, context: dict[str, Any] | None = None) -> str:
+    async def build_prompt(self, text: str, context: dict[str, Any] | None = None) -> str:
         products_str = ""
         if context and "products" in context:
             # Group products by category for better model understanding
@@ -100,7 +109,7 @@ class HazloSanoPromptProvider(PromptProvider):
             - ID: {context["user"]["external_id"]}
             """
 
-        system_instructions = self.get_system_instruction()
+        system_instructions = await self.get_system_instruction()
 
         return f"""
         {system_instructions}

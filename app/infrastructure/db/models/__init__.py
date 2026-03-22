@@ -4,6 +4,7 @@ from .branch import Branch
 from .message import Message
 from .order import Order
 from .product import Product
+from .prompt import PromptModel
 from .recommendation import ProductRecommendation
 from .seller import Seller
 from .user import User
@@ -18,4 +19,5 @@ __all__ = [
     "Product",
     "AiTrainingLog",
     "ProductRecommendation",
+    "PromptModel",
 ]

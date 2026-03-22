@@ -43,7 +43,7 @@ class GeminiIntentResolver(IntentResolver):
 
     async def resolve(self, text: str, context: dict[str, Any] | None = None) -> IntentResult:
         start_time = time.time()
-        prompt = self.prompt_provider.build_prompt(text, context)
+        prompt = await self.prompt_provider.build_prompt(text, context)
         response_json = {}
         tokens_used = 0
         response_text = ""
