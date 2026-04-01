@@ -2,6 +2,7 @@ import json
 import logging
 import re
 import time
+import unicodedata
 import uuid
 from datetime import datetime
 from typing import Any
@@ -106,3 +107,11 @@ class StubIntentResolver(IntentResolver):
                     return IntentResult(intent=intent, confidence=1.0, response_text=_INTENT_RESPONSES[intent])
 
         return IntentResult(intent="unknown", confidence=0.0, response_text=_DEFAULT_RESPONSE)
+
+
+def _normalise(text: str) -> str:
+    """Convert to lowercase and remove accents for easier string matching."""
+    if not text:
+        return ""
+    text = text.lower()
+    return "".join(c for c in unicodedata.normalize("NFD", text) if unicodedata.category(c) != "Mn")

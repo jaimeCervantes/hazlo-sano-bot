@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     DATABASE_URL: str
     DATABASE_SSL_REQUIRED: bool = True
 
+    # System instructions
+    WHATSAPP_SYSTEM_INSTRUCTIONS_NAME: str = "whatsapp"
+    TELEGRAM_SYSTEM_INSTRUCTIONS_NAME: str = "telegram"
+
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
 
