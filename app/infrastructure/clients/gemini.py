@@ -9,6 +9,7 @@ from typing import Any
 
 from google import genai
 
+from app.core.config import get_settings
 from app.domain.models.ai_log import AiTrainingLog
 from app.domain.models.intent import IntentResult
 from app.domain.ports.repositories import AiTrainingLogRepository
@@ -35,12 +36,16 @@ def _sanitize_json(raw: str) -> str:
 
 class GeminiIntentResolver(IntentResolver):
     def __init__(
-        self, api_key: str, prompt_provider: PromptProvider, ai_training_log_repo: AiTrainingLogRepository | None = None
+        self,
+        api_key: str,
+        prompt_provider: PromptProvider,
+        ai_training_log_repo: AiTrainingLogRepository,
+        model: str | None = None,
     ):
         self.client = genai.Client(api_key=api_key)
         self.prompt_provider = prompt_provider
         self.ai_training_log_repo = ai_training_log_repo
-        self.model_name = "gemini-flash-latest"
+        self.model_name = model or "gemini-3.1-flash-live-preview"
 
     async def resolve(self, text: str, context: dict[str, Any] | None = None) -> IntentResult:
         start_time = time.time()

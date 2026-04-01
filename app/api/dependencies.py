@@ -83,9 +83,9 @@ async def get_telegram_prompt_provider(
 async def _get_intent_resolver(
     settings: Settings, ai_log_repo: repositories.AiTrainingLogRepository, prompt_provider: services.PromptProvider
 ) -> services.IntentResolver:
-    if settings.GEMINI_API_KEY:
+    if settings.GEMINI_API_KEY and settings.GEMINI_MODEL:
         return GeminiIntentResolver(
-            api_key=settings.GEMINI_API_KEY, prompt_provider=prompt_provider, ai_training_log_repo=ai_log_repo
+            api_key=settings.GEMINI_API_KEY, prompt_provider=prompt_provider, ai_training_log_repo=ai_log_repo, model=settings.GEMINI_MODEL
         )
     return StubIntentResolver()
 

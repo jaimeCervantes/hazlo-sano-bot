@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     TELEGRAM_BOT_TOKEN: str = ""
 
     GEMINI_API_KEY: str
+    GEMINI_MODEL: str = "gemini-3.1-flash-live-preview"
     PORT: int = 8000
 
     # Recommendation semantic search and nearest
