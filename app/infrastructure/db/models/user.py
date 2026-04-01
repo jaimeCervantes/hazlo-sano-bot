@@ -6,6 +6,8 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
+from app.domain.models import Message, Order
+
 from .base import Base
 
 
@@ -22,5 +24,5 @@ class User(Base):
     location_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
-    messages: Mapped[list["Message"]] = relationship("Message", back_populates="user")
-    orders: Mapped[list["Order"]] = relationship("Order", back_populates="user")
+    messages: Mapped[list[Message]] = relationship("Message", back_populates="user")
+    orders: Mapped[list[Order]] = relationship("Order", back_populates="user")

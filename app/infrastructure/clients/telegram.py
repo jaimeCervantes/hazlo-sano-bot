@@ -282,18 +282,18 @@ class TelegramClient(MessagingService):
     async def send_options_message(self, to: str, text: str, options: list[dict[str, str]]) -> bool:
         """Send a message with inline buttons in Telegram."""
         safe_text = escape_markdown_v2(text)
-        
+
         keyboard = []
         for opt in options:
             keyboard.append([{"text": opt["title"], "callback_data": opt["id"]}])
-            
+
         data = {
             "chat_id": to,
             "text": safe_text,
             "parse_mode": "MarkdownV2",
-            "reply_markup": {"inline_keyboard": keyboard}
+            "reply_markup": {"inline_keyboard": keyboard},
         }
-        
+
         async with httpx.AsyncClient() as client:
             try:
                 response = await client.post(f"{self.api_url}/sendMessage", json=data)

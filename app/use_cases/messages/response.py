@@ -6,6 +6,7 @@ from app.domain.ports import repositories, services
 
 logger = logging.getLogger(__name__)
 
+
 class MessageResponder:
     def __init__(
         self,
@@ -18,7 +19,7 @@ class MessageResponder:
     async def send_message(self, msg: message_models.IncomingMessage, user: Any, response_text: str | None) -> None:
         if response_text:
             await self.messaging_service.send_message(msg.sender_id, response_text)
-            
+
             outgoing_message = message_models.MessageBase(
                 user_id=user.id,
                 type=message_models.MessageType.TEXT,
@@ -28,36 +29,41 @@ class MessageResponder:
             )
             await self.message_repo.create(outgoing_message)
 
-    async def send_products(self, msg: message_models.IncomingMessage, user: Any, recommended_products: list[Any], settings: Any) -> None:
+    async def send_products(
+        self, msg: message_models.IncomingMessage, user: Any, recommended_products: list[Any], settings: Any
+    ) -> None:
         if recommended_products:
             logger.info("Found %d products, sending messages.", len(recommended_products))
             for prod in recommended_products:
                 await self.messaging_service.send_product_message(msg.sender_id, prod)
-                
-                await self.message_repo.create(message_models.MessageBase(
-                    user_id=user.id,
-                    type=message_models.MessageType.TEXT,
-                    content=f"Recomendación: {prod.name}",
-                    direction=message_models.MessageDirection.OUTGOING,
-                    channel=msg.channel
-                ))
-                        
-            if msg.channel == message_models.MessageChannel.TELEGRAM:
-                if len(recommended_products) >= settings.RECOMMENDATION_FINAL_LIMIT:
-                    await self.messaging_service.send_options_message(
-                        msg.sender_id,
-                        "¿Te gustaría ver más opciones similares?",
-                        options=[{"title": "🔍 Ver más opciones", "id": "more_recommendations"}]
+
+                await self.message_repo.create(
+                    message_models.MessageBase(
+                        user_id=user.id,
+                        type=message_models.MessageType.TEXT,
+                        content=f"Recomendación: {prod.name}",
+                        direction=message_models.MessageDirection.OUTGOING,
+                        channel=msg.channel,
                     )
+                )
+
+            if (
+                msg.channel == message_models.MessageChannel.TELEGRAM
+                and len(recommended_products) >= settings.RECOMMENDATION_FINAL_LIMIT
+            ):
+                await self.messaging_service.send_options_message(
+                    msg.sender_id,
+                    "¿Te gustaría ver más opciones similares?",
+                    options=[{"title": "🔍 Ver más opciones", "id": "more_recommendations"}],
+                )
 
     async def send_fallback_no_products(self, msg: message_models.IncomingMessage, is_more_request: bool) -> None:
         logger.info("No relevant products found.")
         if is_more_request:
-             await self.messaging_service.send_message(
-                msg.sender_id, 
-                "Ya no encontré más productos similares por ahora. ¿Buscas algo diferente?"
+            await self.messaging_service.send_message(
+                msg.sender_id, "Ya no encontré más productos similares por ahora. ¿Buscas algo diferente?"
             )
-            
+
     async def start_typing(self, msg: message_models.IncomingMessage) -> None:
         await self.messaging_service.start_typing_indicator(msg.sender_id, msg.external_message_id)
 

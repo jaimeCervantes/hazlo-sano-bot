@@ -17,7 +17,7 @@ class MessagingService(ABC):
     @abstractmethod
     async def send_options_message(self, to: str, text: str, options: list[dict[str, str]]) -> bool:
         """Send a message with interactive options/buttons.
-        
+
         Args:
             to: Recipient ID.
             text: Body text.

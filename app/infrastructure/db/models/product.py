@@ -1,10 +1,12 @@
 import uuid
-from typing import Any, Optional
+from typing import Any
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import JSON, Boolean, Float, ForeignKey, String, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.domain.models.seller import Seller
 
 from .base import Base
 
@@ -34,4 +36,4 @@ class Product(Base):
         Vector(768), nullable=True
     )  # Gemini text-embedding-004 uses 768 dims
 
-    seller: Mapped[Optional["Seller"]] = relationship("Seller", back_populates="products")
+    seller: Mapped[Seller | None] = relationship("Seller", back_populates="products")

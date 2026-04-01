@@ -10,7 +10,7 @@ Covers behaviour that isn't exercised by the broader BDD tests:
 """
 
 import uuid
-from datetime import datetime, UTC
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -59,7 +59,7 @@ def build_use_case(
     if recommendation_repo is None:
         recommendation_repo = AsyncMock()
         recommendation_repo.get_last_by_user.return_value = None
-    
+
     return MessageUseCases(
         message_repo=message_repo or AsyncMock(),
         user_repo=user_repo or AsyncMock(),

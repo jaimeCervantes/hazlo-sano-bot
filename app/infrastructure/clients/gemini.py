@@ -2,6 +2,7 @@ import json
 import logging
 import re
 import time
+import traceback
 import unicodedata
 import uuid
 from datetime import datetime
@@ -9,7 +10,6 @@ from typing import Any
 
 from google import genai
 
-from app.core.config import get_settings
 from app.domain.models.ai_log import AiTrainingLog
 from app.domain.models.intent import IntentResult
 from app.domain.ports.repositories import AiTrainingLogRepository
@@ -95,8 +95,8 @@ class GeminiIntentResolver(IntentResolver):
                 await self.ai_training_log_repo.create(log_entry)
 
             return result
-        except Exception as e:
-            logger.error(f"Gemini resolution failed: {e}")
+        except Exception:
+            logger.error(f"Gemini resolution failed: {traceback.format_exc()}")
             return await StubIntentResolver().resolve(text, context)
 
 

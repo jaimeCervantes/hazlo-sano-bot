@@ -1,10 +1,10 @@
-import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.models.prompt import Prompt
 from app.domain.ports.repositories import PromptRepository
 from app.infrastructure.db.models.prompt import PromptModel
+
 
 class PostgresPromptRepository(PromptRepository):
     def __init__(self, session: AsyncSession):

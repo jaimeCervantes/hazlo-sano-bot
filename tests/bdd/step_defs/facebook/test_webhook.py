@@ -1,7 +1,8 @@
 import pytest
 from fastapi.testclient import TestClient
-from app.main import app as _app
 from pytest_bdd import given, parsers, scenarios, then, when
+
+from app.main import app as _app
 
 scenarios("../../../../features/facebook_webhook.feature")
 

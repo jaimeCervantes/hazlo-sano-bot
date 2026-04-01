@@ -7,6 +7,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
+from app.domain.models import User
 from app.domain.models.message import MessageChannel, MessageDirection, MessageType
 
 from .base import Base
@@ -27,4 +28,4 @@ class Message(Base):
     external_message_id: Mapped[str | None] = mapped_column(String, unique=True, index=True, nullable=True)
     timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
-    user: Mapped["User"] = relationship("User", back_populates="messages")
+    user: Mapped[User] = relationship("User", back_populates="messages")

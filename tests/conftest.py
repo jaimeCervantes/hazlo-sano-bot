@@ -97,7 +97,7 @@ def client(
     app.dependency_overrides[dependencies.get_whatsapp_messaging_service] = lambda: mock_whatsapp_service
     app.dependency_overrides[dependencies.get_facebook_messaging_service] = lambda: mock_whatsapp_service
     app.dependency_overrides[dependencies.get_telegram_messaging_service] = lambda: mock_whatsapp_service
-    
+
     app.dependency_overrides[dependencies.get_whatsapp_intent_resolver] = lambda: mock_intent_resolver
     app.dependency_overrides[dependencies.get_telegram_intent_resolver] = lambda: mock_intent_resolver
     app.dependency_overrides[dependencies.get_facebook_intent_resolver] = lambda: mock_intent_resolver

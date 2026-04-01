@@ -5,6 +5,8 @@ from sqlalchemy import ForeignKey, String, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.domain.models.seller import Seller
+
 from .base import Base
 
 
@@ -20,4 +22,4 @@ class Branch(Base):
     # Store coordinates using EPSG:4326 (common WGS84 coordinates)
     location = mapped_column(Geography(geometry_type="POINT", srid=4326), nullable=False)
 
-    seller: Mapped["Seller"] = relationship("Seller", back_populates="branches")
+    seller: Mapped[Seller] = relationship("Seller", back_populates="branches")

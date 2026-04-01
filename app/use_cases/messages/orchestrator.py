@@ -5,11 +5,12 @@ from app.domain.models import message as message_models
 from app.domain.models import user as user_models
 from app.domain.ports import repositories, services
 
-from .session import SessionResolver
-from .search import ProductSearcher
 from .response import MessageResponder
+from .search import ProductSearcher
+from .session import SessionResolver
 
 logger = logging.getLogger(__name__)
+
 
 class MessageUseCases:
     def __init__(
@@ -25,22 +26,15 @@ class MessageUseCases:
     ):
         self.message_repo = message_repo
         self.user_repo = user_repo
-        
+
         # Instantiate sub-components
         self.session_resolver = SessionResolver(
-            recommendation_repo=recommendation_repo,
-            intent_resolver=intent_resolver,
-            message_repo=message_repo
+            recommendation_repo=recommendation_repo, intent_resolver=intent_resolver, message_repo=message_repo
         )
         self.searcher = ProductSearcher(
-            product_repo=product_repo,
-            embedding_service=embedding_service,
-            recommendation_repo=recommendation_repo
+            product_repo=product_repo, embedding_service=embedding_service, recommendation_repo=recommendation_repo
         )
-        self.responder = MessageResponder(
-            messaging_service=messaging_service,
-            message_repo=message_repo
-        )
+        self.responder = MessageResponder(messaging_service=messaging_service, message_repo=message_repo)
 
     async def handle(self, msg: message_models.IncomingMessage) -> None:
         # 0. Deduplicate
@@ -53,9 +47,7 @@ class MessageUseCases:
         # 1. Get or create user
         user = await self.user_repo.get_by_external_id(msg.sender_id)
         if not user:
-            user = await self.user_repo.create(
-                user_models.UserBase(external_id=msg.sender_id, name=msg.sender_name)
-            )
+            user = await self.user_repo.create(user_models.UserBase(external_id=msg.sender_id, name=msg.sender_name))
 
         # 2. Persist incoming message
         incoming = message_models.MessageBase(
@@ -73,10 +65,12 @@ class MessageUseCases:
             await self.user_repo.update_location(user.id, msg.latitude, msg.longitude)
             user.last_latitude = msg.latitude
             user.last_longitude = msg.longitude
-            
+
             # If it's a pure location message (no text), confirm and return
             if not msg.text or msg.text.strip() == "📍 Ubicación compartida":
-                await self.responder.messaging_service.send_message(msg.sender_id, "📍 Ubicación recibida. ¿En qué producto puedo ayudarte?")
+                await self.responder.messaging_service.send_message(
+                    msg.sender_id, "📍 Ubicación recibida. ¿En qué producto puedo ayudarte?"
+                )
                 return
 
         # 4. Show typing indicator
@@ -85,9 +79,13 @@ class MessageUseCases:
         settings = get_settings()
         try:
             # 5. Session & Intent Resolution
-            current_session, exclude_ids, intent_result, is_more_request, response_text = await self.session_resolver.resolve(
-                msg=msg, user=user, settings=settings
-            )
+            (
+                current_session,
+                exclude_ids,
+                intent_result,
+                is_more_request,
+                response_text,
+            ) = await self.session_resolver.resolve(msg=msg, user=user, settings=settings)
 
             if not is_more_request:
                 await self.responder.send_message(msg, user, response_text)
@@ -101,7 +99,7 @@ class MessageUseCases:
             ]
 
             if (
-                intent_result 
+                intent_result
                 and (intent_result.intent in product_related_intents or is_more_request)
                 and intent_result.confidence > 0.5
             ):
@@ -113,7 +111,7 @@ class MessageUseCases:
                     settings=settings,
                     exclude_ids=exclude_ids,
                     current_session=current_session,
-                    is_more_request=is_more_request
+                    is_more_request=is_more_request,
                 )
 
                 # 7. Response Sending
@@ -124,7 +122,9 @@ class MessageUseCases:
 
         except Exception as e:
             logger.error("Error handling message: %s", e)
-            logger.error("Stack trace: %s", "\n".join(logger.handlers[0].formatter.formatException(e) if logger.handlers else []))
+            logger.error(
+                "Stack trace: %s", "\n".join(logger.handlers[0].formatter.formatException(e) if logger.handlers else [])
+            )
             await self.responder.messaging_service.send_message(
                 msg.sender_id, "Lo siento, tuve un problema procesando tu mensaje. ¿Podrías intentar de nuevo?"
             )

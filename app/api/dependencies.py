@@ -6,6 +6,8 @@ from app.domain.ports import repositories, services
 from app.infrastructure.clients.embeddings import GeminiEmbeddingService
 from app.infrastructure.clients.facebook import FacebookClient
 from app.infrastructure.clients.gemini import GeminiIntentResolver, StubIntentResolver
+from app.infrastructure.clients.prompts.hazlo_sano import HazloSanoPromptProvider
+from app.infrastructure.clients.prompts.telegram import TelegramPromptProvider
 from app.infrastructure.clients.telegram import TelegramClient
 from app.infrastructure.clients.whatsapp import WhatsAppClient
 from app.infrastructure.database import get_db
@@ -40,7 +42,9 @@ async def get_ai_log_repository(session: AsyncSession = Depends(get_db)) -> repo
     return PostgresAiTrainingLogRepository(session)
 
 
-async def get_recommendation_repository(session: AsyncSession = Depends(get_db)) -> repositories.RecommendationRepository:
+async def get_recommendation_repository(
+    session: AsyncSession = Depends(get_db),
+) -> repositories.RecommendationRepository:
     return PostgresRecommendationRepository(session)
 
 
@@ -58,10 +62,6 @@ async def get_facebook_messaging_service(settings: Settings = Depends(get_settin
 
 async def get_telegram_messaging_service(settings: Settings = Depends(get_settings)) -> services.MessagingService:
     return TelegramClient(settings.TELEGRAM_BOT_TOKEN)
-
-
-from app.infrastructure.clients.prompts.hazlo_sano import HazloSanoPromptProvider
-from app.infrastructure.clients.prompts.telegram import TelegramPromptProvider
 
 
 async def get_whatsapp_prompt_provider(
@@ -85,7 +85,10 @@ async def _get_intent_resolver(
 ) -> services.IntentResolver:
     if settings.GEMINI_API_KEY and settings.GEMINI_MODEL:
         return GeminiIntentResolver(
-            api_key=settings.GEMINI_API_KEY, prompt_provider=prompt_provider, ai_training_log_repo=ai_log_repo, model=settings.GEMINI_MODEL
+            api_key=settings.GEMINI_API_KEY,
+            prompt_provider=prompt_provider,
+            ai_training_log_repo=ai_log_repo,
+            model=settings.GEMINI_MODEL,
         )
     return StubIntentResolver()
 

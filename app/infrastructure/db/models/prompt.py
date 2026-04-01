@@ -1,7 +1,8 @@
-from sqlalchemy import Column, Integer, String, Text
+from sqlalchemy import Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.infrastructure.db.models.base import Base
+
 
 class PromptModel(Base):
     __tablename__ = "prompts"

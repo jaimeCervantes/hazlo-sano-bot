@@ -1,17 +1,16 @@
 import uuid
 
 from geoalchemy2.types import Geography
-from sqlalchemy import case, cast
+from sqlalchemy import case, cast, select
 from sqlalchemy import func as sa_func
-from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.domain.models import product as domain_models
 from app.domain.ports import repositories
 from app.infrastructure.db.models import branch as branch_models
 from app.infrastructure.db.models import product as db_models
 from app.infrastructure.db.models import seller as seller_models
-from app.core.config import get_settings
 
 
 class PostgresProductRepository(repositories.ProductRepository):
@@ -138,9 +137,7 @@ class PostgresProductRepository(repositories.ProductRepository):
         final_ids_stmt = select(pool_cte.c.id).order_by(priority_score.desc()).limit(final_limit)
 
         # 3. Final Fetch
-        result = await self.session.execute(
-            select(db_models.Product).where(db_models.Product.id.in_(final_ids_stmt))
-        )
+        result = await self.session.execute(select(db_models.Product).where(db_models.Product.id.in_(final_ids_stmt)))
         db_products = result.scalars().all()
 
         # Re-map to domain (ordering might be lost in the 'in_' clause, but we wanted random anyway)
@@ -202,9 +199,7 @@ class PostgresProductRepository(repositories.ProductRepository):
         final_ids_stmt = select(pool_cte.c.id).order_by(priority_score.desc()).limit(final_limit)
 
         # 3. Final Fetch
-        result = await self.session.execute(
-            select(db_models.Product).where(db_models.Product.id.in_(final_ids_stmt))
-        )
+        result = await self.session.execute(select(db_models.Product).where(db_models.Product.id.in_(final_ids_stmt)))
         db_products = result.scalars().all()
 
         return [self._to_domain(p) for p in db_products]

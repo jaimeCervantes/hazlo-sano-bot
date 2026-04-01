@@ -337,19 +337,34 @@ docker-compose exec backend python -m scripts.seed_products
 docker-compose exec backend python -m scripts.seed_products --csv scripts/template_products.csv
 ```
 
+# Production Build
+
+Build and run for production:
+
+```bash
+# Build for production
+$env:IMAGE_TAG="v0.1.79";docker-compose -f docker-compose.prod.yml build
+```
+
+```bash
+# Run for production
+docker-compose -f docker-compose.prod.yml up
+```
+
+
 ## Testing
 
 The project includes a robust test suite covering all layers of the architecture.
 
 ```bash
 # Run all tests
-venv\Scripts\python -m pytest
+uv run pytest
 
 # Run with verbose output
-venv\Scripts\python -m pytest -v
+uv run pytest -v
 
 # Run BDD scenarios only
-venv\Scripts\python -m pytest tests/step_defs/
+uv run pytest tests/step_defs/
 ```
 
 ### Coverage Areas

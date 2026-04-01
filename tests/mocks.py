@@ -1,6 +1,5 @@
 import uuid
 from datetime import UTC, datetime
-from zoneinfo import ZoneInfo
 
 from app.domain.models import intent as intent_models
 from app.domain.models import message as message_models

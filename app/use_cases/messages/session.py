@@ -1,14 +1,15 @@
 import logging
 import uuid
-from datetime import datetime, timedelta, UTC
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from app.domain.models import message as message_models
 from app.domain.models import intent as intent_models
-from app.infrastructure.db.models import recommendation as recommendation_models
+from app.domain.models import message as message_models
 from app.domain.ports import repositories, services
+from app.infrastructure.db.models import recommendation as recommendation_models
 
 logger = logging.getLogger(__name__)
+
 
 class SessionResolver:
     def __init__(
@@ -26,8 +27,14 @@ class SessionResolver:
         msg: message_models.IncomingMessage,
         user: Any,
         settings: Any,
-    ) -> tuple[recommendation_models.ProductRecommendation | None, list[uuid.UUID], intent_models.IntentResult | None, bool, str | None]:
-        is_button_more = (msg.callback_data == "more_recommendations")
+    ) -> tuple[
+        recommendation_models.ProductRecommendation | None,
+        list[uuid.UUID],
+        intent_models.IntentResult | None,
+        bool,
+        str | None,
+    ]:
+        is_button_more = msg.callback_data == "more_recommendations"
         is_more_request = is_button_more
         current_session = None
         exclude_ids = []
@@ -46,13 +53,13 @@ class SessionResolver:
                         product_ids = getattr(last_rec, "product_ids", [])
                         if isinstance(product_ids, list):
                             exclude_ids = [uuid.UUID(str(pid)) for pid in product_ids]
-                        
+
                         intent_result = intent_models.IntentResult(
-                            intent=last_rec.intent,
-                            confidence=1.0,
-                            response_text=""
+                            intent=last_rec.intent, confidence=1.0, response_text=""
                         )
-                        logger.info("Resuming session via button: %s (intent: %s)", current_session.id, intent_result.intent)
+                        logger.info(
+                            "Resuming session via button: %s (intent: %s)", current_session.id, intent_result.intent
+                        )
 
         if not intent_result:
             last_messages = await self.message_repo.get_last_messages(user.id, settings.LAST_MESSAGES_DEPTH)
@@ -63,7 +70,7 @@ class SessionResolver:
                     {
                         "direction": m.direction.value,
                         "content": m.content,
-                        "timestamp": m.timestamp.isoformat() if getattr(m, 'timestamp', None) else ""
+                        "timestamp": m.timestamp.isoformat() if getattr(m, "timestamp", None) else "",
                     }
                     for m in reversed(last_messages)
                 ],
@@ -76,9 +83,7 @@ class SessionResolver:
             response_text = intent_result.response_text or "No entendí, ¿podrías repetir?"
 
         if not is_more_request and msg.channel != message_models.MessageChannel.TELEGRAM:
-            is_more_request = any(
-                kw in msg.text.lower() for kw in ["más", "more", "otros", "otras", "dame más"]
-            )
+            is_more_request = any(kw in msg.text.lower() for kw in ["más", "more", "otros", "otras", "dame más"])
 
         if not current_session:
             last_rec = await self.recommendation_repo.get_last_by_user(user.id)
@@ -87,11 +92,11 @@ class SessionResolver:
                 if isinstance(created_at, datetime):
                     if created_at.tzinfo is None:
                         created_at = created_at.replace(tzinfo=UTC)
-                    
+
                     is_recent = (datetime.now(UTC) - created_at) < timedelta(hours=1)
-                    
+
                     should_resume = is_more_request or (
-                        msg.channel != message_models.MessageChannel.TELEGRAM 
+                        msg.channel != message_models.MessageChannel.TELEGRAM
                         and last_rec.intent == intent_result.intent
                     )
 
@@ -100,6 +105,8 @@ class SessionResolver:
                         product_ids = getattr(last_rec, "product_ids", [])
                         if isinstance(product_ids, list):
                             exclude_ids = [uuid.UUID(str(pid)) for pid in product_ids]
-                            logger.info("Reusing session %s via heuristic (excludes=%d)", current_session.id, len(exclude_ids))
+                            logger.info(
+                                "Reusing session %s via heuristic (excludes=%d)", current_session.id, len(exclude_ids)
+                            )
 
         return current_session, exclude_ids, intent_result, is_more_request, response_text

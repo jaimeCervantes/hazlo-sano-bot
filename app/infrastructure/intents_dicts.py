@@ -128,12 +128,8 @@ _INTENT_RESPONSES: dict[str, str] = {
         "💚 Tips sobre nuestros 4 pilares de salud integral\n\n"
         "¿Qué te gustaría hacer hoy?"
     ),
-    "Confirmation": (
-        "✅ ¡Perfecto! Continuemos."
-    ),
-    "Negation": (
-        "❌ Entendido. Si necesitas algo más, aquí estaré."
-    ),
+    "Confirmation": ("✅ ¡Perfecto! Continuemos."),
+    "Negation": ("❌ Entendido. Si necesitas algo más, aquí estaré."),
 }
 
 _DEFAULT_RESPONSE = (

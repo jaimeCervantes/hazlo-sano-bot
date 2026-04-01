@@ -40,6 +40,7 @@ async def test_search_semantic_calls_database_with_correct_ordering():
 
     # Verify the SQL construction used CTE (WITH) and random()
     from sqlalchemy.dialects import postgresql
+
     args, _ = mock_session.execute.call_args
     query = str(args[0].compile(dialect=postgresql.dialect())).lower()
 
@@ -65,6 +66,7 @@ async def test_search_semantic_with_exclude_ids():
 
     # Assert
     from sqlalchemy.dialects import postgresql
+
     args, _ = mock_session.execute.call_args
     query = str(args[0].compile(dialect=postgresql.dialect())).lower()
 

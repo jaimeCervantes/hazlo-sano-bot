@@ -6,6 +6,9 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
+from app.domain.models import Product
+from app.domain.models.branch import Branch
+
 from .base import Base
 
 
@@ -24,5 +27,5 @@ class Seller(Base):
     has_paid_ads: Mapped[bool] = mapped_column(Boolean, server_default=text("false"), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
-    products: Mapped[list["Product"]] = relationship("Product", back_populates="seller")
-    branches: Mapped[list["Branch"]] = relationship("Branch", back_populates="seller")
+    products: Mapped[list[Product]] = relationship("Product", back_populates="seller")
+    branches: Mapped[list[Branch]] = relationship("Branch", back_populates="seller")

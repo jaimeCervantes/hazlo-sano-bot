@@ -1,6 +1,6 @@
 services:
   backend:
-    image: hazlosano/bot:${IMAGE_TAG:-latest}
+    image: northamerica-south1-docker.pkg.dev/hazlosano/hazlo-sano-bots/whatsapp:${IMAGE_TAG:-latest}
     container_name: hazlosano_bot_prod
     build:
       context: .
