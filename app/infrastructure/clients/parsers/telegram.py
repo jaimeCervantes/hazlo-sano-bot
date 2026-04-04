@@ -38,6 +38,29 @@ class TelegramPayloadParser:
                     callback_data=callback_data,
                 )
 
+            inline_query = payload.get("inline_query")
+            if inline_query:
+                user = inline_query.get("from")
+                sender_id = str(user.get("id")) if user else None
+                first_name = user.get("first_name", "") if user else ""
+                last_name = user.get("last_name", "") if user else ""
+                sender_name = f"{first_name} {last_name}".strip() or "User"
+                query_id = inline_query.get("id")
+                query_text = inline_query.get("query", "")
+
+                if not sender_id or not query_id:
+                    return None
+
+                return IncomingMessage(
+                    channel=MessageChannel.TELEGRAM,
+                    sender_id=sender_id,
+                    sender_name=sender_name,
+                    text=query_text,
+                    external_message_id=f"iq_{query_id}",
+                    is_inline_query=True,
+                    inline_query_id=query_id,
+                )
+
             message = payload.get("message")
             if not message:
                 # Could be an edited_message, etc.

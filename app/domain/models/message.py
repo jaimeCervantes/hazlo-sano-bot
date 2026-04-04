@@ -58,3 +58,5 @@ class IncomingMessage(BaseModel):
     callback_data: str | None = None  # payload from button clicks (e.g. "more_recommendations")
     latitude: float | None = None  # populated when user shares a location
     longitude: float | None = None
+    is_inline_query: bool = False
+    inline_query_id: str | None = None

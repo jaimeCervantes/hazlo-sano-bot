@@ -149,6 +149,31 @@ class TelegramClient(MessagingService):
             escaped = escaped.replace(char, f"\\{char}")
         return escaped
 
+    async def answer_inline_query(self, inline_query_id: str, results: list[dict[str, Any]]) -> bool:
+        """Answers a Telegram inline query with a list of results.
+
+        Args:
+            inline_query_id: Unique identifier for the answered query.
+            results: A list of InlineQueryResult objects (e.g. InlineQueryResultArticle).
+        """
+        data = {
+            "inline_query_id": inline_query_id,
+            "results": results,
+            "cache_time": 300,  # Cache results for 5 minutes
+        }
+
+        logger.debug("Answering Telegram inline query %s with %d results", inline_query_id, len(results))
+
+        async with httpx.AsyncClient() as client:
+            try:
+                response = await client.post(f"{self.api_url}/answerInlineQuery", json=data)
+                logger.debug("Telegram API inline query response [%s]: %s", response.status_code, response.text)
+                response.raise_for_status()
+                return True
+            except httpx.HTTPError as e:
+                logger.error("Error answering Telegram inline query %s: %s", inline_query_id, e)
+                return False
+
     async def send_message(self, to: str, content: str) -> bool:
         safe_content = escape_markdown_v2(content)
         data = {

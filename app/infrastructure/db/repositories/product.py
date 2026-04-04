@@ -53,6 +53,34 @@ class PostgresProductRepository(repositories.ProductRepository):
         db_products = result.scalars().all()
         return [self._to_domain(p) for p in db_products]
 
+    async def search_by_text(self, query: str, limit: int = 20) -> list[domain_models.Product]:
+        from sqlalchemy import or_
+
+        # Si el query está vacío, devolvemos algunos productos aleatorios o recientes disponibles
+        if not query or not query.strip():
+            result = await self.session.execute(
+                select(db_models.Product).where(db_models.Product.is_available).limit(limit)
+            )
+            return [self._to_domain(p) for p in result.scalars().all()]
+
+        search_pattern = f"%{query}%"
+
+        stmt = (
+            select(db_models.Product)
+            .where(
+                db_models.Product.is_available,
+                or_(
+                    db_models.Product.name.ilike(search_pattern),
+                    db_models.Product.description.ilike(search_pattern),
+                    db_models.Product.category.ilike(search_pattern),
+                ),
+            )
+            .limit(limit)
+        )
+
+        result = await self.session.execute(stmt)
+        return [self._to_domain(p) for p in result.scalars().all()]
+
     async def create(self, product: domain_models.Product) -> domain_models.Product:
         db_product = db_models.Product(
             id=product.id,
@@ -101,7 +129,49 @@ class PostgresProductRepository(repositories.ProductRepository):
         threshold: float | None = None,
         exclude_ids: list[uuid.UUID] | None = None,
     ) -> list[domain_models.Product]:
-        """Fetch a pool of candidates using vector similarity, then shuffle with priority boost in SQL."""
+        """Fetch a pool of candidates using vector similarity, then shuffle with priority boost in SQL.
+
+        Algorithm:
+            1. CTE ``candidate_pool``: selects the *pool_size* closest products
+               by cosine distance (pgvector ``<=>``), joining sellers for boost flags.
+            2. Shuffled selection: re-ranks the pool using
+               ``CASE(membership)*0.15 + CASE(ads)*0.10 + RANDOM()`` and picks *final_limit*.
+            3. Final fetch: loads full Product rows for the winning IDs.
+
+        Args:
+            embedding: Query vector (same dimension as ``products.embedding``).
+            pool_size: How many nearest candidates to consider (default 20).
+            final_limit: How many products to return after priority shuffle (default 5).
+            threshold: Max cosine distance; ``None`` disables the filter.
+            exclude_ids: Product UUIDs to skip (e.g. already shown).
+
+        Equivalent raw PostgreSQL::
+
+            WITH candidate_pool AS (
+                SELECT p.id, s.has_membership, s.has_paid_ads,
+                       (p.embedding <=> $1) AS cosine_dist
+                FROM   products p
+                JOIN   sellers  s ON p.seller_id = s.id
+                WHERE  p.is_available = TRUE
+                  AND  ($5 IS NULL OR p.id != ALL($5))   -- exclude_ids
+                  AND  ($4 IS NULL OR (p.embedding <=> $1) < $4)  -- threshold
+                ORDER  BY cosine_dist
+                LIMIT  $2                                 -- pool_size
+            )
+            SELECT p.*
+            FROM   products p
+            WHERE  p.id IN (
+                SELECT cp.id
+                FROM   candidate_pool cp
+                ORDER  BY (CASE WHEN cp.has_membership THEN 0.15 ELSE 0.0 END)
+                        + (CASE WHEN cp.has_paid_ads   THEN 0.10 ELSE 0.0 END)
+                        + RANDOM()
+                        DESC
+                LIMIT  $3                                 -- final_limit
+            );
+
+        Requires extensions: ``pgvector`` (``CREATE EXTENSION vector``).
+        """
         cosine_dist = db_models.Product.embedding.cosine_distance(embedding)
 
         # 1. Candidate Pool CTE
@@ -154,7 +224,63 @@ class PostgresProductRepository(repositories.ProductRepository):
         threshold: float | None = None,
         exclude_ids: list[uuid.UUID] | None = None,
     ) -> list[domain_models.Product]:
-        """Filter to nearby sellers, fetch a pool, then shuffle with priority boost in SQL."""
+        """Filter to nearby sellers, fetch a pool, then shuffle with priority boost in SQL.
+
+        Algorithm:
+            1. CTE ``nearby_pool``: joins products → sellers → branches, filters
+               branches within *radius_m* meters of the user's coordinates using
+               PostGIS ``ST_DWithin``, then ranks by cosine distance (pgvector ``<=>``)
+               and keeps the top *pool_size* (``DISTINCT`` avoids duplicates when a
+               seller has multiple branches in range).
+            2. Shuffled selection: re-ranks using
+               ``CASE(membership)*0.15 + CASE(ads)*0.10 + RANDOM()`` and picks *final_limit*.
+            3. Final fetch: loads full Product rows for the winning IDs.
+
+        Args:
+            embedding: Query vector (same dimension as ``products.embedding``).
+            latitude: User's latitude in decimal degrees.
+            longitude: User's longitude in decimal degrees.
+            radius_m: Search radius in meters (default 10 000).
+            pool_size: How many nearest candidates to consider (default 20).
+            final_limit: How many products to return after priority shuffle (default 5).
+            threshold: Max cosine distance; ``None`` disables the filter.
+            exclude_ids: Product UUIDs to skip (e.g. already shown).
+
+        Equivalent raw PostgreSQL::
+
+            WITH nearby_pool AS (
+                SELECT DISTINCT
+                       p.id, s.has_membership, s.has_paid_ads,
+                       (p.embedding <=> $1) AS cosine_dist
+                FROM   products p
+                JOIN   sellers  s ON p.seller_id = s.id
+                JOIN   branches b ON b.seller_id = s.id
+                WHERE  p.is_available = TRUE
+                  AND  ST_DWithin(
+                           b.location,
+                           ST_MakePoint($2, $3)::geography,
+                           $4                             -- radius_m
+                       )
+                  AND  ($8 IS NULL OR p.id != ALL($8))   -- exclude_ids
+                  AND  ($7 IS NULL OR (p.embedding <=> $1) < $7)  -- threshold
+                ORDER  BY cosine_dist
+                LIMIT  $5                                 -- pool_size
+            )
+            SELECT p.*
+            FROM   products p
+            WHERE  p.id IN (
+                SELECT np.id
+                FROM   nearby_pool np
+                ORDER  BY (CASE WHEN np.has_membership THEN 0.15 ELSE 0.0 END)
+                        + (CASE WHEN np.has_paid_ads   THEN 0.10 ELSE 0.0 END)
+                        + RANDOM()
+                        DESC
+                LIMIT  $6                                 -- final_limit
+            );
+
+        Requires extensions: ``pgvector`` (``CREATE EXTENSION vector``),
+        ``postgis`` (``CREATE EXTENSION postgis``).
+        """
         user_point = sa_func.ST_MakePoint(longitude, latitude)
         cosine_dist = db_models.Product.embedding.cosine_distance(embedding)
 

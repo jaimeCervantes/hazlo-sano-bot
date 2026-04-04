@@ -45,6 +45,10 @@ class MessagingService(ABC):
         """
         pass
 
+    async def answer_inline_query(self, inline_query_id: str, results: list[dict[str, Any]]) -> bool:
+        """Answers an inline query with a list of results. By default, unsupported."""
+        return False
+
 
 # Alias for backwards compatibility with any existing direct references
 WhatsAppService = MessagingService

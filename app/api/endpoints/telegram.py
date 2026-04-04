@@ -27,8 +27,11 @@ async def telegram_webhook(
         incoming_msg = TelegramPayloadParser.parse(payload)
 
         if incoming_msg:
-            logger.info("Processing Telegram message from %s: %s", incoming_msg.sender_id, incoming_msg.text)
-            background_tasks.add_task(use_cases.handle, incoming_msg)
+            logger.info("Processing Telegram message/query from %s: %s", incoming_msg.sender_id, incoming_msg.text)
+            if incoming_msg.is_inline_query:
+                background_tasks.add_task(use_cases.handle_inline_query, incoming_msg)
+            else:
+                background_tasks.add_task(use_cases.handle, incoming_msg)
 
         return JSONResponse(content={"status": "ok"}, status_code=status.HTTP_200_OK)
 

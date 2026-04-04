@@ -131,3 +131,72 @@ class MessageUseCases:
         finally:
             # 8. Stop typing indicator
             await self.responder.stop_typing(msg)
+
+    async def handle_inline_query(self, msg: message_models.IncomingMessage) -> None:
+        """Handles an inline query request from Telegram."""
+        if not msg.is_inline_query or not msg.inline_query_id:
+            return
+
+        try:
+            logger.info("Handling inline query: '%s'", msg.text)
+
+            # Use fast text search
+            products = await self.searcher.product_repo.search_by_text(msg.text, limit=10)
+
+            results = []
+            for p in products:
+                # Telegram requires unique string ID for each result
+                result_id = str(p.id)
+                image_url = (
+                    p.image_url
+                    or "https://hazlosano-telegram-catalogo-962754935342.northamerica-south1.run.app/logo.webp"
+                )
+
+                # Format price safely
+                safe_price = f"${p.price:.2f}"
+                description = f"Precio: {safe_price} | {p.description or ''}"
+                if len(description) > 100:
+                    description = description[:97] + "..."
+
+                # Format the message that will be sent to the chat
+                # It must match Telegram's parse_mode (MarkdownV2 was used inside TelegramClient)
+                # But here we pass it as raw text and TelegramClient isn't intercepting the message contents for inline query
+                # Actually, the "InputTextMessageContent" allows parse_mode:
+
+                # We do simple manual escaping for the markdown text
+                def escape_md(t: str) -> str:
+                    for char in r"_*[]()~`>#+-=|{}.!":
+                        t = t.replace(char, f"\\{char}")
+                    return t
+
+                msg_text = (
+                    f"*{escape_md(p.name)}*\nPrecio: *{escape_md(safe_price)}*\n\n{escape_md(p.description or '')}"
+                )
+
+                product_url = p.product_url or "https://hazlosano.com/"
+
+                result = {
+                    "type": "article",
+                    "id": result_id,
+                    "title": p.name,
+                    "description": description,
+                    "thumbnail_url": image_url,
+                    "input_message_content": {
+                        "message_text": msg_text,
+                        "parse_mode": "MarkdownV2",
+                        "link_preview_options": {"url": image_url, "prefer_large_media": True, "show_above_text": True},
+                    },
+                    "reply_markup": {"inline_keyboard": [[{"text": "🛒 Ver detalles / Comprar", "url": product_url}]]},
+                }
+
+                # If there's an image, consider setting photo option or keep it as an article with thumbnail
+                results.append(result)
+
+            # Answer query
+            if hasattr(self.responder.messaging_service, "answer_inline_query"):
+                await self.responder.messaging_service.answer_inline_query(msg.inline_query_id, results)
+            else:
+                logger.warning("messaging_service does not support answer_inline_query")
+
+        except Exception as e:
+            logger.error("Error handling inline query: %s", e)

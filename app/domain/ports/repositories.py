@@ -105,6 +105,11 @@ class ProductRepository(ABC):
         """Search products using vector similarity with diversity sampling, filtered to nearby sellers."""
         pass
 
+    @abstractmethod
+    async def search_by_text(self, query: str, limit: int = 20) -> list[Product]:
+        """Fast relational text search (e.g. using ILIKE) for inline queries."""
+        pass
+
 
 class AiTrainingLogRepository(ABC):
     @abstractmethod

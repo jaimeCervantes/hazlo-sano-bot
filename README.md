@@ -339,16 +339,46 @@ docker-compose exec backend python -m scripts.seed_products --csv scripts/templa
 
 # Production Build
 
-Build and run for production:
+Puedes construir el contenedor de producción usando Docker Compose localmente o mediante los servicios de Google Cloud (recomendado si no tienes Docker Desktop corriendo).
+
+## Opción 1: Build Local (Docker Compose)
+
+Build y ejecución para producción:
 
 ```bash
 # Build for production
-$env:IMAGE_TAG="v0.1.79";docker-compose -f docker-compose.prod.yml build
+$env:IMAGE_TAG="v0.1.82";docker-compose -f docker-compose.prod.yml build
+
+# Subir la imagen a GCP (Artifact Registry)
+docker push northamerica-south1-docker.pkg.dev/hazlosano/hazlo-sano-bots/whatsapp:v0.1.82
+
+# Run for production (localmente)
+docker-compose -f docker-compose.prod.yml up
 ```
 
+## Opción 2: Build y Despliegue en GCP (Cloud Build & Cloud Run)
+
+Si prefieres construir la imagen directamente en los servidores de Google sin depender de Docker en tu computadora local:
+
 ```bash
-# Run for production
-docker-compose -f docker-compose.prod.yml up
+# 1. Empacar, enviar a GCP y construir la imagen en Artifact Registry
+gcloud builds submit --tag northamerica-south1-docker.pkg.dev/hazlosano/hazlo-sano-bots/whatsapp:v0.1.83 .
+
+# 2. Desplegar la nueva imagen en Cloud Run (manteniendo tus variables de entorno intactas)
+gcloud run deploy whatsapp-bot \
+  --image northamerica-south1-docker.pkg.dev/hazlosano/hazlo-sano-bots/whatsapp:v0.1.83 \
+  --region northamerica-south1 \
+  --platform managed
+```
+
+*(Nota: Si agregaste una **nueva** variable de entorno por primera vez, añade la bandera al comando o agrégala manualmente desde la consola web, por ejemplo:*
+
+```bash
+gcloud run deploy hazlosano-telegram-catalogo \
+  --image northamerica-south1-docker.pkg.dev/hazlosano/hazlo-sano-bots/whatsapp:v0.1.83 \
+  --region northamerica-south1 \
+  --platform managed \
+  --update-env-vars TELEGRAM_BOT_TOKEN="1234:AbCdXyz"
 ```
 
 
@@ -403,3 +433,68 @@ for m in client.models.list():
 ## TODO / Pending Enhancements
 
 - [ ] **Security**: Implement `X-Hub-Signature-256` payload validation for the WhatsApp webhook endpoint (`/api/v1/whatsapp/webhook`) to match the Facebook Messenger security standard.
+
+## Configuración de Telegram
+
+Para configurar y editar el chatbot en Telegram y establecer el webhook para que el backend reciba los mensajes, sigue estos pasos:
+
+### 1. Crear el bot en Telegram (BotFather)
+
+1. Abre la aplicación de Telegram y busca a **@BotFather**.
+2. Inicia un chat y envía el comando `/newbot`.
+3. Sigue las instrucciones para darle un nombre y un nombre de usuario (debe terminar en `bot`).
+4. Al finalizar, BotFather te proporcionará el **Token HTTP API**. Guárdalo, es necesario para la configuración del proyecto.
+
+### 2. Configurar Variables de Entorno
+
+Asegúrate de agregar el token de tu bot en el archivo de variables de entorno `.env` de tu backend:
+
+```env
+TELEGRAM_BOT_TOKEN="tu_token_generado_por_botfather"
+```
+
+### 3. Registrar el Webhook de Telegram
+
+Telegram necesita saber a qué URL debe enviar de forma activa los mensajes entrantes de los usuarios o las interacciones a través de *Inline Queries*.
+
+Sustituye `<TU_TOKEN>` con el token que te dio BotFather y `<TU_URL_PUBLICA>` con la dirección pública de tu servidor (ej: `https://api.tu-dominio.com` o una URL temporal de ngrok si estás en desarrollo local). La ruta final debe apuntar a tu enrutador de Telegram (generalmente `/api/v1/telegram/webhook`).
+
+Ejecuta el siguiente comando en tu terminal (o ábrelo directamente en tu navegador web sustituyendo las variables):
+
+```bash
+curl -X POST "https://api.telegram.org/bot<TU_TOKEN>/setWebhook?url=<TU_URL_PUBLICA>/api/v1/telegram/webhook"
+```
+
+Si la respuesta tiene `"ok": true`, el webhook se habrá configurado con éxito.
+
+### 4. Activar "Inline Queries" (Modo Integrado)
+
+Si tu bot permite consultar y enviar artículos a través del campo de texto de Telegram usando `@tu_bot_usuario`:
+
+1. En **@BotFather**, lanza el comando `/mybots` y elige tu bot.
+2. Selecciona **Bot Settings** > **Inline Mode** y dale a **Turn on**.
+3. De esta manera, el webhook también recibirá un objeto tipo `inline_query` en lugar de un `message` regular.
+
+### 5. Edición y personalización de Comandos
+
+Para añadir el "Menú" de comandos nativos (el botón flotante izquierdo con la barra `/`):
+
+1. Vuelve a **@BotFather**, entra en la configuración de tu bot (`/mybots`).
+2. Ve a **Edit Bot** -> **Edit Commands**.
+3. Envía la lista de comandos con este formato:
+
+   ```text
+   start - Iniciar conversación
+   menu - Ver nuestro catálogo
+   help - Ayuda
+   ```
+
+### 6. Pruebas Locales (ej. ngrok)
+
+Si estás probando el bot de forma local en tu computadora, Telegram requiere una URL en HTTPS. Usa `ngrok` (u otra herramienta como LocalTunnel / Cloudflare Tunnels) para exponer tu puerto:
+
+```bash
+ngrok http 8000
+```
+
+Toma la URL `https` que te genere `ngrok` y úsala en el **Paso 3** para registrar tu webhook hacia tu entorno de desarrollo (`https://1234-abcd.ngrok-free.app/api/v1/telegram/webhook`).
