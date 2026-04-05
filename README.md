@@ -362,20 +362,20 @@ Si prefieres construir la imagen directamente en los servidores de Google sin de
 
 ```bash
 # 1. Empacar, enviar a GCP y construir la imagen en Artifact Registry
-gcloud builds submit --tag northamerica-south1-docker.pkg.dev/hazlosano/hazlo-sano-bots/whatsapp:v0.1.84 .
+gcloud builds submit --tag northamerica-south1-docker.pkg.dev/hazlosano/hazlo-sano-bots/whatsapp:v0.1.85 .
 
 # 2. Desplegar la nueva imagen en Cloud Run (manteniendo tus variables de entorno intactas)
 gcloud run deploy whatsapp-bot \
-  --image northamerica-south1-docker.pkg.dev/hazlosano/hazlo-sano-bots/whatsapp:v0.1.84 \
+  --image northamerica-south1-docker.pkg.dev/hazlosano/hazlo-sano-bots/whatsapp:v0.1.85 \
   --region northamerica-south1 \
   --platform managed
 ```
-
+****
 *(Nota: Si agregaste una **nueva** variable de entorno por primera vez, añade la bandera al comando o agrégala manualmente desde la consola web, por ejemplo:*
 
 ```bash
 gcloud run deploy hazlosano-telegram-catalogo \
-  --image northamerica-south1-docker.pkg.dev/hazlosano/hazlo-sano-bots/whatsapp:v0.1.84 \
+  --image northamerica-south1-docker.pkg.dev/hazlosano/hazlo-sano-bots/whatsapp:v0.1.85 \
   --region northamerica-south1 \
   --platform managed \
   --update-env-vars TELEGRAM_BOT_TOKEN="1234:AbCdXyz"

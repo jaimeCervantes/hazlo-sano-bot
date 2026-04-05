@@ -96,3 +96,8 @@ Desktop.ini
 # Project specific
 certs/
 logs/
+tmp/
+
+# Cache & LLM Tooling
+.ruff_cache/
+.gemini/

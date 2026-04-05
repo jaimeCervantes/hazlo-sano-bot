@@ -1,24 +1,52 @@
-__pycache__
+# Git
+.git
+.gitignore
+
+# Docker
+.dockerignore
+Dockerfile
+docker-compose*.yml
+
+# Python
+__pycache__/
 *.pyc
 *.pyo
 *.pyd
 .Python
+*.egg-info/
+*.egg
+
+# Environments & Caches
 env/
 venv/
 .venv/
 .uv-cache/
 .uv-python/
-pip-log.txt
-pip-delete-this-directory.txt
-.toast
-.lucid
-.ipynb_checkpoints
-.pytest_cache
-.vscode
-.git
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Environment Variables
 .env
 .env.*
-*.db
-alembic/versions/*.pyc
+
+# Tests & Tools (Not needed in Prod container)
 tests/
 features/
+tmp/
+scripts/
+
+# Logs & Certs
+certs/
+logs/
+
+# Documentation & AI Agents
+*.md
+.agents/
+.gemini/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
