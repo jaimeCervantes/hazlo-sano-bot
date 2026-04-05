@@ -4,6 +4,8 @@ import traceback
 
 import httpx
 
+from app.core.config import get_settings
+from app.domain.models.product_url import get_formatted_product_url
 from app.domain.ports.services import WhatsAppService
 
 logger = logging.getLogger(__name__)
@@ -72,7 +74,9 @@ class WhatsAppClient(WhatsAppService):
         caption += f"*Precio: ${product.price:.2f}*\n"
 
         if product.product_url:
-            caption += f"\n👉 *Más detalles / Comprar:* {product.product_url}\n"
+            settings = get_settings()
+            formatted_url = get_formatted_product_url(product.product_url, settings.PRODUCT_URL_MESSAGE)
+            caption += f"\n👉 *Más detalles / Comprar:* {formatted_url}\n"
         else:
             caption += "\n"
 

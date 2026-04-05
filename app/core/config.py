@@ -38,8 +38,11 @@ class Settings(BaseSettings):
     # System instructions
     WHATSAPP_SYSTEM_INSTRUCTIONS_NAME: str = "whatsapp"
     TELEGRAM_SYSTEM_INSTRUCTIONS_NAME: str = "telegram"
+    PRODUCT_URL_MESSAGE: str = "Hola, vi tu producto en Hazlo Sano, ¿me puedes dar informes?"
+    DEFAULT_PRODUCT_IMAGE_URL: str = "https://hazlosano-telegram-catalogo-962754935342.northamerica-south1.run.app/logo.webp"
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
+
 
 
 @lru_cache

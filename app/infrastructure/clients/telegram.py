@@ -9,6 +9,8 @@ from typing import Any
 
 import httpx
 
+from app.core.config import get_settings
+from app.domain.models.product_url import get_formatted_product_url
 from app.domain.ports.services import MessagingService
 
 logger = logging.getLogger(__name__)
@@ -149,13 +151,49 @@ class TelegramClient(MessagingService):
             escaped = escaped.replace(char, f"\\{char}")
         return escaped
 
-    async def answer_inline_query(self, inline_query_id: str, results: list[dict[str, Any]]) -> bool:
-        """Answers a Telegram inline query with a list of results.
+    async def answer_inline_query(self, inline_query_id: str, products: list[Any], settings: Any) -> bool:
+        """Answers a Telegram inline query with a list of results based on products.
 
         Args:
             inline_query_id: Unique identifier for the answered query.
-            results: A list of InlineQueryResult objects (e.g. InlineQueryResultArticle).
+            products: List of products to format.
+            settings: Settings containing the product URL message and default image URL.
         """
+        results = []
+        for p in products:
+            result_id = str(p.id)
+            image_url = p.image_url or settings.DEFAULT_PRODUCT_IMAGE_URL
+
+            # Format price safely
+            safe_price = f"${p.price:.2f}"
+            description = f"Precio: {safe_price} | {p.description or ''}"
+            if len(description) > 100:
+                description = description[:97] + "..."
+
+            msg_text = (
+                f"*{self._escape_markdown_v2(p.name)}*\n"
+                f"Precio: *{self._escape_markdown_v2(safe_price)}*\n\n"
+                f"{self._escape_markdown_v2(p.description or '')}"
+            )
+
+            product_url = p.product_url or "https://hazlosano.com/"
+            formatted_product_url = get_formatted_product_url(product_url, settings.PRODUCT_URL_MESSAGE)
+
+            result = {
+                "type": "article",
+                "id": result_id,
+                "title": p.name,
+                "description": description,
+                "thumbnail_url": image_url,
+                "input_message_content": {
+                    "message_text": msg_text,
+                    "parse_mode": "MarkdownV2",
+                    "link_preview_options": {"url": image_url, "prefer_large_media": True, "show_above_text": True},
+                },
+                "reply_markup": {"inline_keyboard": [[{"text": "🛒 Ver detalles / Comprar", "url": formatted_product_url}]]},
+            }
+            results.append(result)
+
         data = {
             "inline_query_id": inline_query_id,
             "results": results,
@@ -269,8 +307,10 @@ class TelegramClient(MessagingService):
         }
 
         if product.product_url:
+            settings = get_settings()
+            formatted_url = get_formatted_product_url(product.product_url, settings.PRODUCT_URL_MESSAGE)
             data["reply_markup"] = {
-                "inline_keyboard": [[{"text": "Ver detalles / Comprar", "url": product.product_url}]]
+                "inline_keyboard": [[{"text": "Ver detalles / Comprar", "url": formatted_url}]]
             }
 
         logger.debug("Sending Telegram photo message to %s", to)
