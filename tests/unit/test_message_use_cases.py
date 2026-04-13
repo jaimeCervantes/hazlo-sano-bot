@@ -199,8 +199,8 @@ async def test_non_food_intent_sends_ai_response_directly():
     )
     await uc.handle(make_incoming(text="¿cómo duermo mejor?"))
 
-    messaging.send_message.assert_awaited_once()
-    sent_text = messaging.send_message.call_args[0][1]
+    messaging.send_message.assert_awaited()
+    sent_text = messaging.send_message.call_args_list[0][0][1]
     assert "Duerme 8 horas." in sent_text
 
 

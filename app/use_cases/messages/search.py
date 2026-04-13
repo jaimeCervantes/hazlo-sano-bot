@@ -49,7 +49,7 @@ class ProductSearcher:
                 exclude_ids=exclude_ids,
             )
 
-        if not recommended_products:
+        if len(recommended_products) == 0:
             recommended_products = await self.product_repo.search_semantic(
                 rich_query_embedding,
                 pool_size=settings.RECOMMENDATION_POOL_SIZE,
@@ -59,11 +59,11 @@ class ProductSearcher:
             )
 
         new_ids = [p.id for p in recommended_products]
-        if recommended_products:
-            if current_session:
-                await self.recommendation_repo.add_product_ids(current_session.id, new_ids)
-            else:
-                current_session = await self.recommendation_repo.create(
-                    user_id=user.id, intent=intent_name, query=query, message_id=None, product_ids=new_ids
-                )
+
+        if current_session:
+            await self.recommendation_repo.add_product_ids(current_session.id, new_ids)
+        else:
+            current_session = await self.recommendation_repo.create(
+                user_id=user.id, intent=intent_name, query=query, message_id=None, product_ids=new_ids
+            )
         return recommended_products, current_session

@@ -32,7 +32,7 @@ class MessageResponder:
     async def send_products(
         self, msg: message_models.IncomingMessage, user: Any, recommended_products: list[Any], settings: Any
     ) -> None:
-        if recommended_products:
+        if len(recommended_products) > 0:
             logger.info("Found %d products, sending messages.", len(recommended_products))
             for prod in recommended_products:
                 await self.messaging_service.send_product_message(msg.sender_id, prod)
@@ -62,6 +62,11 @@ class MessageResponder:
         if is_more_request:
             await self.messaging_service.send_message(
                 msg.sender_id, "Ya no encontré más productos similares por ahora. ¿Buscas algo diferente?"
+            )
+        else:
+            await self.messaging_service.send_message(
+                msg.sender_id,
+                "No encontré productos o servicios cercanos que coincidan con lo que necesitas.",
             )
 
     async def start_typing(self, msg: message_models.IncomingMessage) -> None:

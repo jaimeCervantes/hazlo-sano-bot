@@ -18,7 +18,8 @@ class Branch(Base):
     )
     seller_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("sellers.id"), index=True)
     name: Mapped[str] = mapped_column(String)
-
+    address: Mapped[str] = mapped_column(String)
+    map_url: Mapped[str] = mapped_column(String)
     # Store coordinates using EPSG:4326 (common WGS84 coordinates)
     location = mapped_column(Geography(geometry_type="POINT", srid=4326), nullable=False)
 

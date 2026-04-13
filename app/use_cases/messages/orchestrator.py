@@ -115,7 +115,7 @@ class MessageUseCases:
                 )
 
                 # 7. Response Sending
-                if recommended_products:
+                if len(recommended_products) > 0:
                     await self.responder.send_products(msg, user, recommended_products, settings)
                 else:
                     await self.responder.send_fallback_no_products(msg, is_more_request)
@@ -145,10 +145,7 @@ class MessageUseCases:
             products = await self.searcher.product_repo.search_by_text(msg.text, limit=10)
 
             # Delegate presentation to the infrastructure layer
-            await self.responder.messaging_service.answer_inline_query(
-                msg.inline_query_id, products, settings
-            )
+            await self.responder.messaging_service.answer_inline_query(msg.inline_query_id, products, settings)
 
         except Exception as e:
             logger.error("Error handling inline query: %s", e)
-
