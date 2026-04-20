@@ -4,6 +4,7 @@ from geoalchemy2.types import Geography
 from sqlalchemy import case, cast, select
 from sqlalchemy import func as sa_func
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import joinedload
 
 from app.core.config import get_settings
 from app.domain.models import product as domain_models
@@ -18,6 +19,22 @@ class PostgresProductRepository(repositories.ProductRepository):
         self.session = session
 
     def _to_domain(self, p: db_models.Product) -> domain_models.Product:
+        seller_domain = None
+        if p.seller:
+            from app.domain.models.seller import Seller
+            seller_domain = Seller(
+                id=p.seller.id,
+                name=p.seller.name,
+                category=p.seller.category,
+                phone=p.seller.phone,
+                url=p.seller.url,
+                logo_url=p.seller.logo_url,
+                description=p.seller.description,
+                has_membership=p.seller.has_membership,
+                has_paid_ads=p.seller.has_paid_ads,
+                created_at=p.seller.created_at,
+            )
+
         return domain_models.Product(
             id=p.id,
             name=p.name,
@@ -32,15 +49,20 @@ class PostgresProductRepository(repositories.ProductRepository):
             metadata=p.metadata_info or {},
             embedding=p.embedding,
             seller_id=p.seller_id,
+            seller=seller_domain,
         )
 
     async def get_all(self) -> list[domain_models.Product]:
-        result = await self.session.execute(select(db_models.Product).where(db_models.Product.is_available))
+        result = await self.session.execute(
+            select(db_models.Product).options(joinedload(db_models.Product.seller)).where(db_models.Product.is_available)
+        )
         db_products = result.scalars().all()
         return [self._to_domain(p) for p in db_products]
 
     async def get_by_id(self, product_id: uuid.UUID) -> domain_models.Product | None:
-        result = await self.session.execute(select(db_models.Product).where(db_models.Product.id == product_id))
+        result = await self.session.execute(
+            select(db_models.Product).options(joinedload(db_models.Product.seller)).where(db_models.Product.id == product_id)
+        )
         db_product = result.scalar_one_or_none()
         if db_product:
             return self._to_domain(db_product)
@@ -48,7 +70,9 @@ class PostgresProductRepository(repositories.ProductRepository):
 
     async def get_by_category(self, category: str) -> list[domain_models.Product]:
         result = await self.session.execute(
-            select(db_models.Product).where(db_models.Product.category == category, db_models.Product.is_available)
+            select(db_models.Product)
+            .options(joinedload(db_models.Product.seller))
+            .where(db_models.Product.category == category, db_models.Product.is_available)
         )
         db_products = result.scalars().all()
         return [self._to_domain(p) for p in db_products]
@@ -59,7 +83,10 @@ class PostgresProductRepository(repositories.ProductRepository):
         # Si el query está vacío, devolvemos algunos productos aleatorios o recientes disponibles
         if not query or not query.strip():
             result = await self.session.execute(
-                select(db_models.Product).where(db_models.Product.is_available).limit(limit)
+                select(db_models.Product)
+                .options(joinedload(db_models.Product.seller))
+                .where(db_models.Product.is_available)
+                .limit(limit)
             )
             return [self._to_domain(p) for p in result.scalars().all()]
 
@@ -67,6 +94,7 @@ class PostgresProductRepository(repositories.ProductRepository):
 
         stmt = (
             select(db_models.Product)
+            .options(joinedload(db_models.Product.seller))
             .where(
                 db_models.Product.is_available,
                 or_(
@@ -207,7 +235,11 @@ class PostgresProductRepository(repositories.ProductRepository):
         final_ids_stmt = select(pool_cte.c.id).order_by(priority_score.desc()).limit(final_limit)
 
         # 3. Final Fetch
-        result = await self.session.execute(select(db_models.Product).where(db_models.Product.id.in_(final_ids_stmt)))
+        result = await self.session.execute(
+            select(db_models.Product)
+            .options(joinedload(db_models.Product.seller))
+            .where(db_models.Product.id.in_(final_ids_stmt))
+        )
         db_products = result.scalars().all()
 
         # Re-map to domain (ordering might be lost in the 'in_' clause, but we wanted random anyway)
@@ -325,7 +357,11 @@ class PostgresProductRepository(repositories.ProductRepository):
         final_ids_stmt = select(pool_cte.c.id).order_by(priority_score.desc()).limit(final_limit)
 
         # 3. Final Fetch
-        result = await self.session.execute(select(db_models.Product).where(db_models.Product.id.in_(final_ids_stmt)))
+        result = await self.session.execute(
+            select(db_models.Product)
+            .options(joinedload(db_models.Product.seller))
+            .where(db_models.Product.id.in_(final_ids_stmt))
+        )
         db_products = result.scalars().all()
 
         return [self._to_domain(p) for p in db_products]

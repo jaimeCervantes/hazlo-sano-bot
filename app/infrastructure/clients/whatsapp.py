@@ -80,8 +80,13 @@ class WhatsAppClient(WhatsAppService):
         else:
             caption += "\n"
 
-        # WhatsApp requires a valid URL, so fallback to a placeholder if none is provided
-        image_url = product.image_url or "https://via.placeholder.com/400x400.png?text=Producto"
+        # WhatsApp requires a valid URL. Fallback order: Product Image -> Seller Logo -> Placeholder
+        image_url = product.image_url
+        if not image_url and product.seller:
+            image_url = product.seller.logo_url
+        
+        if not image_url:
+            image_url = "https://via.placeholder.com/400x400.png?text=Producto"
 
         data = {
             "messaging_product": "whatsapp",

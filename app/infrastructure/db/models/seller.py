@@ -22,6 +22,7 @@ class Seller(Base):
     category: Mapped[str] = mapped_column(String)
     phone: Mapped[str] = mapped_column(String, unique=True, index=True)
     url: Mapped[str | None] = mapped_column(String, nullable=True)
+    logo_url: Mapped[str | None] = mapped_column(String, nullable=True)
     description: Mapped[str | None] = mapped_column(String, nullable=True)
     has_membership: Mapped[bool] = mapped_column(Boolean, server_default=text("false"), nullable=False)
     has_paid_ads: Mapped[bool] = mapped_column(Boolean, server_default=text("false"), nullable=False)

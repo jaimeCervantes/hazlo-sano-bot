@@ -162,7 +162,12 @@ class TelegramClient(MessagingService):
         results = []
         for p in products:
             result_id = str(p.id)
-            image_url = p.image_url or settings.DEFAULT_PRODUCT_IMAGE_URL
+            image_url = p.image_url
+            if not image_url and p.seller:
+                image_url = p.seller.logo_url
+            
+            if not image_url:
+                image_url = settings.DEFAULT_PRODUCT_IMAGE_URL
 
             # Format price safely
             safe_price = f"${p.price:.2f}"
@@ -297,7 +302,12 @@ class TelegramClient(MessagingService):
             caption += f"{safe_description}\n"
         caption += f"*Precio: {safe_price}*\n"
 
-        image_url = product.image_url or "https://via.placeholder.com/400x400.png?text=Producto"
+        image_url = product.image_url
+        if not image_url and product.seller:
+            image_url = product.seller.logo_url
+        
+        if not image_url:
+            image_url = "https://via.placeholder.com/400x400.png?text=Producto"
 
         data = {
             "chat_id": to,

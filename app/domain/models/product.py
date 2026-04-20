@@ -3,6 +3,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from .seller import Seller
+
 
 class ProductBase(BaseModel):
     name: str
@@ -17,6 +19,7 @@ class ProductBase(BaseModel):
     metadata: dict[str, Any] = Field(default_factory=dict)  # Flexible field for additional info
     embedding: list[float] | None = None  # Semantic representation (e.g., from Gemini)
     seller_id: uuid.UUID | None = None
+    seller: Seller | None = None
 
 
 class Product(ProductBase):

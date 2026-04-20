@@ -9,6 +9,7 @@ class SellerBase(BaseModel):
     category: str
     phone: str
     url: str | None = None
+    logo_url: str | None = None
     description: str | None = None
     has_membership: bool = False
     has_paid_ads: bool = False
