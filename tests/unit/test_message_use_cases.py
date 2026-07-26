@@ -33,7 +33,7 @@ def make_incoming(text="Hola", external_id="msg-001", sender_id="52155500001"):
     )
 
 
-TEST_USER_ID = uuid.uuid4()
+TEST_USER_ID = str(uuid.uuid4())
 TEST_MSG_ID = uuid.uuid4()
 
 

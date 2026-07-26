@@ -1,4 +1,3 @@
-import uuid
 from datetime import UTC, datetime
 
 from sqlalchemy import select
@@ -39,7 +38,7 @@ class PostgresUserRepository(repositories.UserRepository):
         await self.session.refresh(db_user)
         return self._to_domain(db_user)
 
-    async def update_location(self, user_id: uuid.UUID, latitude: float, longitude: float) -> domain_models.User:
+    async def update_location(self, user_id: str, latitude: float, longitude: float) -> domain_models.User:
         result = await self.session.execute(select(db_models.User).where(db_models.User.id == user_id))
         db_user = result.scalar_one_or_none()
         if not db_user:

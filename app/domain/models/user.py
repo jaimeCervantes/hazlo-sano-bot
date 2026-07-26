@@ -1,4 +1,3 @@
-import uuid
 from datetime import datetime
 
 from pydantic import BaseModel
@@ -13,5 +12,5 @@ class UserBase(BaseModel):
 
 
 class User(UserBase):
-    id: uuid.UUID
+    id: str
     created_at: datetime

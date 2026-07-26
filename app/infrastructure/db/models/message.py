@@ -19,7 +19,7 @@ class Message(Base):
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
     )
-    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
+    user_id: Mapped[str] = mapped_column(String, ForeignKey("users.id"))
     type: Mapped[MessageType] = mapped_column(SAEnum(MessageType))
     content: Mapped[str] = mapped_column(String)
     direction: Mapped[MessageDirection] = mapped_column(SAEnum(MessageDirection))

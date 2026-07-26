@@ -14,7 +14,8 @@ from app.infrastructure.database import get_db
 from app.infrastructure.db.repositories.ai_log import PostgresAiTrainingLogRepository
 from app.infrastructure.db.repositories.message import PostgresMessageRepository
 from app.infrastructure.db.repositories.order import PostgresOrderRepository
-from app.infrastructure.db.repositories.product import PostgresProductRepository
+from app.infrastructure.db.repositories.post_product import PostgresPostProductRepository
+from app.infrastructure.db.repositories.product import PostgresProductRepository  # noqa: F401
 from app.infrastructure.db.repositories.prompt import PostgresPromptRepository
 from app.infrastructure.db.repositories.recommendation import PostgresRecommendationRepository
 from app.infrastructure.db.repositories.user import PostgresUserRepository
@@ -35,7 +36,9 @@ async def get_order_repository(session: AsyncSession = Depends(get_db)) -> repos
 
 
 async def get_product_repository(session: AsyncSession = Depends(get_db)) -> repositories.ProductRepository:
-    return PostgresProductRepository(session)
+    # El catálogo vive en `posts`, compartido con el sitio comida-justa. `PostgresProductRepository`
+    # (tabla `products`) queda como referencia hasta que esa tabla se elimine.
+    return PostgresPostProductRepository(session)
 
 
 async def get_ai_log_repository(session: AsyncSession = Depends(get_db)) -> repositories.AiTrainingLogRepository:

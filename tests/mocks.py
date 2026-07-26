@@ -18,7 +18,7 @@ class InMemoryUserRepository(ports.UserRepository):
 
     async def create(self, user: user_models.UserBase) -> user_models.User:
         new_user = user_models.User(
-            id=uuid.uuid4(),
+            id=str(uuid.uuid4()),
             external_id=user.external_id,
             name=user.name,
             created_at=datetime.now(UTC),
@@ -27,7 +27,7 @@ class InMemoryUserRepository(ports.UserRepository):
         self.current_id += 1
         return new_user
 
-    async def update_location(self, user_id: uuid.UUID, latitude: float, longitude: float) -> user_models.User:
+    async def update_location(self, user_id: str, latitude: float, longitude: float) -> user_models.User:
         for u in self.users.values():
             if u.id == user_id:
                 u.last_latitude = latitude
@@ -69,7 +69,7 @@ class InMemoryMessageRepository(ports.MessageRepository):
                 return msg
         return None
 
-    async def get_last_messages(self, user_id: int, limit: int = 5) -> list[message_models.Message]:
+    async def get_last_messages(self, user_id: str, limit: int = 5) -> list[message_models.Message]:
         msgs = [m for m in self.messages if m.user_id == user_id]
         return sorted(msgs, key=lambda x: x.timestamp, reverse=True)[:limit]
 

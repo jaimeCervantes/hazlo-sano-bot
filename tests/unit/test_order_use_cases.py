@@ -23,7 +23,7 @@ from app.use_cases.orders import OrderUseCases
 
 # ── Fixtures ──────────────────────────────────────────────────────────────────
 
-TEST_USER_ID = uuid.uuid4()
+TEST_USER_ID = str(uuid.uuid4())
 TEST_ORDER_ID = uuid.uuid4()
 TEST_PRODUCT_ID_1 = uuid.uuid4()
 TEST_PRODUCT_ID_2 = uuid.uuid4()

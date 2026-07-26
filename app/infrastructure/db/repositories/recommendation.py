@@ -13,7 +13,7 @@ class PostgresRecommendationRepository(repositories.RecommendationRepository):
 
     async def create(
         self,
-        user_id: uuid.UUID,
+        user_id: str,
         intent: str,
         query: str | None = None,
         message_id: uuid.UUID | None = None,
@@ -32,7 +32,7 @@ class PostgresRecommendationRepository(repositories.RecommendationRepository):
         await self.session.refresh(db_rec)
         return db_rec
 
-    async def get_last_by_user(self, user_id: uuid.UUID) -> db_models.ProductRecommendation | None:
+    async def get_last_by_user(self, user_id: str) -> db_models.ProductRecommendation | None:
         stmt = (
             select(db_models.ProductRecommendation)
             .where(db_models.ProductRecommendation.user_id == user_id)

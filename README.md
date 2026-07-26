@@ -347,7 +347,7 @@ Build y ejecución para producción:
 
 ```bash
 # Build for production
-$env:IMAGE_TAG="v0.1.82";docker-compose -f docker-compose.prod.yml build
+$env:IMAGE_TAG="v0.1.88";docker-compose -f docker-compose.prod.yml build
 
 # Subir la imagen a GCP (Artifact Registry)
 docker push northamerica-south1-docker.pkg.dev/hazlosano/hazlo-sano-bots/whatsapp:v0.1.82

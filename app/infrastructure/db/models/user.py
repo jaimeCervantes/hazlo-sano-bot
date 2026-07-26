@@ -1,8 +1,6 @@
-import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, Float, String, text
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import DateTime, Float, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
@@ -14,11 +12,14 @@ from .base import Base
 class User(Base):
     __tablename__ = "users"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    id: Mapped[str] = mapped_column(
+        String, primary_key=True, server_default=text("gen_random_uuid()")
     )
     external_id: Mapped[str] = mapped_column(String, unique=True, index=True)  # phone, IG user ID, etc.
     name: Mapped[str | None] = mapped_column(String, nullable=True)
+    email: Mapped[str | None] = mapped_column(Text, unique=True, nullable=True)
+    email_verified: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    image: Mapped[str | None] = mapped_column(Text, nullable=True)
     last_latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     last_longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     location_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

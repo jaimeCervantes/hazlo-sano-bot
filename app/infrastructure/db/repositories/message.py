@@ -54,7 +54,7 @@ class PostgresMessageRepository(repositories.MessageRepository):
         db_message = result.scalar_one_or_none()
         return _to_domain(db_message) if db_message else None
 
-    async def get_last_messages(self, user_id: uuid.UUID, limit: int = 5) -> list[domain_models.Message]:
+    async def get_last_messages(self, user_id: str, limit: int = 5) -> list[domain_models.Message]:
         result = await self.session.execute(
             select(db_models.Message)
             .where(db_models.Message.user_id == user_id)

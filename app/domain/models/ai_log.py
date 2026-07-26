@@ -7,7 +7,7 @@ from pydantic import BaseModel
 
 class AiTrainingLog(BaseModel):
     id: uuid.UUID
-    user_id: uuid.UUID | None = None
+    user_id: str | None = None
     user_query: str
     prompt_used: str
     model_name: str

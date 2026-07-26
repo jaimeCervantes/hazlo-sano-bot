@@ -51,7 +51,7 @@ async def test_gemini_resolver_logs_to_db():
 
         # Call resolve
         user_query = "Hola bot"
-        test_user_id = uuid.uuid4()
+        test_user_id = str(uuid.uuid4())
         result = await resolver.resolve(user_query, context={"user_id": test_user_id})
 
         # Verify result

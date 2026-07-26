@@ -17,7 +17,7 @@ class OrderStatus(StrEnum):
 
 
 class OrderBase(BaseModel):
-    user_id: uuid.UUID
+    user_id: str
     items: list[dict[str, Any]] = []
     total: float = 0.0
     status: OrderStatus = OrderStatus.DRAFT

@@ -26,7 +26,7 @@ class MessageType(StrEnum):
 
 
 class MessageBase(BaseModel):
-    user_id: uuid.UUID
+    user_id: str
     type: MessageType
     content: str
     direction: MessageDirection

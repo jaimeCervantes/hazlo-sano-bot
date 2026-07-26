@@ -20,7 +20,7 @@ class UserRepository(ABC):
         pass
 
     @abstractmethod
-    async def update_location(self, user_id: uuid.UUID, latitude: float, longitude: float) -> User:
+    async def update_location(self, user_id: str, latitude: float, longitude: float) -> User:
         """Persist the user's last known geographic coordinates."""
         pass
 
@@ -39,7 +39,7 @@ class MessageRepository(ABC):
         pass
 
     @abstractmethod
-    async def get_last_messages(self, user_id: uuid.UUID, limit: int = 5) -> list[Message]:
+    async def get_last_messages(self, user_id: str, limit: int = 5) -> list[Message]:
         pass
 
 
@@ -49,7 +49,7 @@ class OrderRepository(ABC):
         pass
 
     @abstractmethod
-    async def get_active_order(self, user_id: uuid.UUID) -> Order | None:
+    async def get_active_order(self, user_id: str) -> Order | None:
         pass
 
     @abstractmethod
@@ -125,7 +125,7 @@ class RecommendationRepository(ABC):
     @abstractmethod
     async def create(
         self,
-        user_id: uuid.UUID,
+        user_id: str,
         intent: str,
         query: str | None = None,
         message_id: uuid.UUID | None = None,
@@ -134,7 +134,7 @@ class RecommendationRepository(ABC):
         pass
 
     @abstractmethod
-    async def get_last_by_user(self, user_id: uuid.UUID) -> Any:
+    async def get_last_by_user(self, user_id: str) -> Any:
         pass
 
     @abstractmethod

@@ -29,7 +29,7 @@ async def test_message_use_case_add_item_intent():
 
     # Mock message repo for get_last_messages used in context
     # Needs at least 2 messages for the rich follow-up condition (> 1)
-    test_user_id = uuid.uuid4()
+    test_user_id = str(uuid.uuid4())
     mock_message_repo.get_last_messages.return_value = [
         message_models.Message(
             id=uuid.uuid4(),
