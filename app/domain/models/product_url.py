@@ -1,4 +1,22 @@
+import re
 from urllib.parse import quote
+
+# Telegram, WhatsApp y Facebook descargan la imagen ellos mismos desde internet, así que solo
+# sirven URLs absolutas http(s). Una ruta relativa como "/logo.webp" se ve perfecta en el sitio
+# —el navegador la resuelve contra el origen— y hace que el canal rechace el envío completo: la
+# recomendación se pierde sin que nadie se entere. Se descarta antes de llegar a la API.
+_ABSOLUTE_URL_RE = re.compile(r"^https?://", re.IGNORECASE)
+
+
+def resolve_image_url(*candidates: str | None, fallback: str) -> str:
+    """Primera URL absoluta de las candidatas; si ninguna sirve, la imagen por defecto.
+
+    El orden habitual es imagen del producto → logo del vendedor → imagen por defecto.
+    """
+    for candidate in candidates:
+        if candidate and _ABSOLUTE_URL_RE.match(candidate.strip()):
+            return candidate.strip()
+    return fallback
 
 
 def get_formatted_product_url(url: str | None, message: str) -> str | None:

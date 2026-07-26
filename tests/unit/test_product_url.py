@@ -1,11 +1,69 @@
 import pytest
 
-from app.domain.models.product_url import get_formatted_product_url
+from app.domain.models.product_url import get_formatted_product_url, resolve_image_url
+
+DEFAULT_IMAGE = "https://cdn.example.com/default.webp"
 
 
 @pytest.fixture
 def product_message():
     return "Hola, vi tu producto en Hazlo Sano, ¿me puedes dar informes?"
+
+
+class TestResolveImageUrl:
+    """Los canales descargan la imagen ellos mismos: solo sirven URLs absolutas.
+
+    Es el bug que dejó invisibles a las publicaciones hechas desde el sitio: la búsqueda las
+    elegía, pero su `/logo.webp` hacía que Telegram rechazara el envío y la recomendación nunca
+    llegaba al chat. Se ve bien en la web y está rota para todo consumidor externo.
+    """
+
+    @pytest.mark.parametrize(
+        ("candidate", "reason"),
+        [
+            ("/logo.webp", "ruta relativa: el caso real que rompió el bot"),
+            ("logo.webp", "nombre suelto"),
+            ("//cdn.example.com/a.png", "protocol-relative: el canal no tiene origen contra el cual resolver"),
+            ("ftp://example.com/a.png", "esquema que el canal no descarga"),
+            ("   ", "solo espacios"),
+            ("", "vacía"),
+            (None, "sin imagen"),
+        ],
+    )
+    def test_a_non_absolute_url_never_reaches_the_channel(self, candidate, reason):
+        assert resolve_image_url(candidate, fallback=DEFAULT_IMAGE) == DEFAULT_IMAGE, reason
+
+    @pytest.mark.parametrize(
+        "candidate",
+        [
+            "https://storage.googleapis.com/products/pan.png",
+            "http://example.com/img.jpg",
+            "HTTPS://EXAMPLE.COM/IMG.JPG",
+        ],
+    )
+    def test_an_absolute_url_is_used_as_is(self, candidate):
+        assert resolve_image_url(candidate, fallback=DEFAULT_IMAGE) == candidate
+
+    def test_it_prefers_the_seller_logo_over_the_default(self):
+        assert (
+            resolve_image_url("/logo.webp", "https://cdn.example.com/seller.png", fallback=DEFAULT_IMAGE)
+            == "https://cdn.example.com/seller.png"
+        )
+
+    def test_the_product_image_wins_when_both_are_usable(self):
+        assert (
+            resolve_image_url(
+                "https://cdn.example.com/product.png",
+                "https://cdn.example.com/seller.png",
+                fallback=DEFAULT_IMAGE,
+            )
+            == "https://cdn.example.com/product.png"
+        )
+
+    def test_surrounding_whitespace_does_not_disqualify_a_good_url(self):
+        assert resolve_image_url("  https://cdn.example.com/a.png  ", fallback=DEFAULT_IMAGE) == (
+            "https://cdn.example.com/a.png"
+        )
 
 
 def test_format_whatsapp_direct_link(product_message):

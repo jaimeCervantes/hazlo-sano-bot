@@ -5,7 +5,7 @@ import traceback
 import httpx
 
 from app.core.config import get_settings
-from app.domain.models.product_url import get_formatted_product_url
+from app.domain.models.product_url import get_formatted_product_url, resolve_image_url
 from app.domain.ports.services import WhatsAppService
 
 logger = logging.getLogger(__name__)
@@ -67,6 +67,8 @@ class WhatsAppClient(WhatsAppService):
 
     async def send_product_message(self, to: str, product) -> bool:
         """Sends a rich multimedia message (image + caption) with product details."""
+        settings = get_settings()
+
         # Ensure we don't exceed the WhatsApp caption limit (1024 chars)
         caption = f"Según lo que buscas, estas opción podría gustarte:\n*{product.name}*\n"
         if product.description:
@@ -74,19 +76,17 @@ class WhatsAppClient(WhatsAppService):
         caption += f"*Precio: ${product.price:.2f}*\n"
 
         if product.product_url:
-            settings = get_settings()
             formatted_url = get_formatted_product_url(product.product_url, settings.PRODUCT_URL_MESSAGE)
             caption += f"\n👉 *Más detalles / Comprar:* {formatted_url}\n"
         else:
             caption += "\n"
 
         # WhatsApp requires a valid URL. Fallback order: Product Image -> Seller Logo -> Placeholder
-        image_url = product.image_url
-        if not image_url and product.seller:
-            image_url = product.seller.logo_url
-        
-        if not image_url:
-            image_url = "https://via.placeholder.com/400x400.png?text=Producto"
+        image_url = resolve_image_url(
+            product.image_url,
+            product.seller.logo_url if product.seller else None,
+            fallback=settings.DEFAULT_PRODUCT_IMAGE_URL,
+        )
 
         data = {
             "messaging_product": "whatsapp",
@@ -108,7 +108,13 @@ class WhatsAppClient(WhatsAppService):
                 with contextlib.suppress(BaseException):
                     logger.error("Response body: %s", response.text)
                 logger.error(traceback.format_exc())
-                return False
+
+        # Última red: la recomendación vale más que su foto. Si la imagen no se pudo enviar, el
+        # producto igual llega como texto en vez de perderse en silencio.
+        logger.warning("Falling back to text for product %s", product.name)
+        return await self.send_message(
+            to, f"{product.name}\nPrecio: ${product.price:.2f}\n{product.product_url or ''}"
+        )
 
     async def send_options_message(self, to: str, text: str, options: list[dict[str, str]]) -> bool:
         """Fallback for WhatsApp: sends as plain text list for now."""

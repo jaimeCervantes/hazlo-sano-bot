@@ -65,6 +65,53 @@ async def test_whatsapp_send_product_message(mock_async_client_class):
     assert "https://amazon.com/mock-product" in payload["image"]["caption"]
 
 
+@pytest.mark.asyncio
+@patch("app.infrastructure.clients.whatsapp.httpx.AsyncClient")
+async def test_a_relative_image_is_swapped_for_the_default_not_sent_raw(mock_async_client_class):
+    """WhatsApp descarga la imagen: con "/logo.webp" rechaza el mensaje entero."""
+    from unittest.mock import MagicMock
+
+    mock_response = AsyncMock()
+    mock_response.status_code = 200
+    mock_response.raise_for_status = MagicMock()
+
+    mock_client_instance = AsyncMock()
+    mock_client_instance.post.return_value = mock_response
+    mock_async_client_class.return_value.__aenter__.return_value = mock_client_instance
+
+    product = Product(
+        id=uuid.uuid4(), name="Pan de Masa Madre Natural", price=96.0, image_url="/logo.webp"
+    )
+
+    await make_client().send_product_message("5215559001234", product)
+
+    _args, kwargs = mock_client_instance.post.call_args
+    link = kwargs["json"]["image"]["link"]
+    assert link != "/logo.webp"
+    assert link.startswith("https://")
+
+
+@pytest.mark.asyncio
+@patch("app.infrastructure.clients.whatsapp.httpx.AsyncClient")
+async def test_a_product_still_arrives_as_text_when_the_image_cannot_be_sent(mock_async_client_class):
+    """La recomendación vale más que su foto: antes se devolvía False y se perdía."""
+    import httpx
+
+    mock_client_instance = AsyncMock()
+    mock_client_instance.post.side_effect = httpx.ConnectError("boom")
+    mock_async_client_class.return_value.__aenter__.return_value = mock_client_instance
+
+    client = make_client()
+    product = Product(id=uuid.uuid4(), name="Pan de Masa Madre Natural", price=96.0)
+
+    with patch.object(client, "send_message", new=AsyncMock(return_value=True)) as fallback:
+        result = await client.send_product_message("5215559001234", product)
+
+    assert result is True
+    fallback.assert_awaited_once()
+    assert "Pan de Masa Madre Natural" in fallback.await_args.args[1]
+
+
 @pytest.mark.parametrize(
     "raw, expected",
     [

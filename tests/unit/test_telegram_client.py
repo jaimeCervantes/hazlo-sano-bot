@@ -1,6 +1,7 @@
 import uuid
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import httpx
 import pytest
 
 from app.domain.models.product import Product
@@ -9,6 +10,17 @@ from app.infrastructure.clients.telegram import TelegramClient, escape_markdown_
 
 def make_client():
     return TelegramClient(bot_token="fake_token")
+
+
+def a_product(**overrides):
+    defaults = {
+        "id": uuid.uuid4(),
+        "name": "Pan de Masa Madre Natural",
+        "price": 96.0,
+        "description": "Hogaza de 1 kg",
+        "image_url": "https://storage.googleapis.com/products/pan.png",
+    }
+    return Product(**{**defaults, **overrides})
 
 
 @pytest.mark.asyncio
@@ -102,6 +114,68 @@ async def test_telegram_send_typing_indicator_direct(mock_async_client_class):
     payload = kwargs["json"]
     assert payload["chat_id"] == "12345"
     assert payload["action"] == "typing"
+
+
+@pytest.mark.asyncio
+@patch("app.infrastructure.clients.telegram.httpx.AsyncClient")
+async def test_a_relative_image_is_swapped_for_the_default_not_sent_raw(mock_async_client_class):
+    mock_response = AsyncMock()
+    mock_response.status_code = 200
+    mock_response.raise_for_status = MagicMock()
+
+    mock_client_instance = AsyncMock()
+    mock_client_instance.post.return_value = mock_response
+    mock_async_client_class.return_value.__aenter__.return_value = mock_client_instance
+
+    await make_client().send_product_message("12345", a_product(image_url="/logo.webp"))
+
+    _args, kwargs = mock_client_instance.post.call_args
+    assert kwargs["json"]["photo"] != "/logo.webp"
+    assert kwargs["json"]["photo"].startswith("https://")
+
+
+@pytest.mark.asyncio
+@patch("app.infrastructure.clients.telegram.httpx.AsyncClient")
+async def test_a_product_still_arrives_as_text_when_the_photo_cannot_be_sent(mock_async_client_class):
+    """La recomendación vale más que su foto.
+
+    Antes, un `sendPhoto` rechazado devolvía False y el producto se perdía en silencio: el
+    usuario nunca se enteraba de que existía.
+    """
+    failing = AsyncMock()
+    failing.status_code = 400
+    failing.raise_for_status = MagicMock(
+        side_effect=httpx.HTTPStatusError("bad request", request=MagicMock(), response=MagicMock())
+    )
+
+    mock_client_instance = AsyncMock()
+    mock_client_instance.post.return_value = failing
+    mock_async_client_class.return_value.__aenter__.return_value = mock_client_instance
+
+    client = make_client()
+    with patch.object(client, "send_message", new=AsyncMock(return_value=True)) as fallback:
+        result = await client.send_product_message("12345", a_product())
+
+    assert result is True
+    fallback.assert_awaited_once()
+    sent_text = fallback.await_args.args[1]
+    assert "Pan de Masa Madre Natural" in sent_text
+    assert "96.00" in sent_text
+
+
+@pytest.mark.asyncio
+@patch("app.infrastructure.clients.telegram.httpx.AsyncClient")
+async def test_a_network_error_also_ends_in_the_text_fallback(mock_async_client_class):
+    mock_client_instance = AsyncMock()
+    mock_client_instance.post.side_effect = httpx.ConnectError("boom")
+    mock_async_client_class.return_value.__aenter__.return_value = mock_client_instance
+
+    client = make_client()
+    with patch.object(client, "send_message", new=AsyncMock(return_value=True)) as fallback:
+        result = await client.send_product_message("12345", a_product())
+
+    assert result is True
+    fallback.assert_awaited_once()
 
 
 def test_escape_markdown_v2():

@@ -6,6 +6,8 @@ import traceback
 
 import httpx
 
+from app.core.config import get_settings
+from app.domain.models.product_url import resolve_image_url
 from app.domain.ports.services import MessagingService
 
 logger = logging.getLogger(__name__)
@@ -74,7 +76,11 @@ class FacebookClient(MessagingService):
             subtitle += f" - {product.description}"
         subtitle = subtitle[:80]
 
-        image_url = product.image_url or "https://via.placeholder.com/400x400.png?text=Producto"
+        image_url = resolve_image_url(
+            product.image_url,
+            product.seller.logo_url if getattr(product, "seller", None) else None,
+            fallback=get_settings().DEFAULT_PRODUCT_IMAGE_URL,
+        )
         product_url = product.product_url or "https://example.com"
 
         data = {

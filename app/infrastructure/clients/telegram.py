@@ -10,7 +10,7 @@ from typing import Any
 import httpx
 
 from app.core.config import get_settings
-from app.domain.models.product_url import get_formatted_product_url
+from app.domain.models.product_url import get_formatted_product_url, resolve_image_url
 from app.domain.ports.services import MessagingService
 
 logger = logging.getLogger(__name__)
@@ -162,12 +162,11 @@ class TelegramClient(MessagingService):
         results = []
         for p in products:
             result_id = str(p.id)
-            image_url = p.image_url
-            if not image_url and p.seller:
-                image_url = p.seller.logo_url
-            
-            if not image_url:
-                image_url = settings.DEFAULT_PRODUCT_IMAGE_URL
+            image_url = resolve_image_url(
+                p.image_url,
+                p.seller.logo_url if p.seller else None,
+                fallback=settings.DEFAULT_PRODUCT_IMAGE_URL,
+            )
 
             # Format price safely
             safe_price = f"${p.price:.2f}"
@@ -302,12 +301,12 @@ class TelegramClient(MessagingService):
             caption += f"{safe_description}\n"
         caption += f"*Precio: {safe_price}*\n"
 
-        image_url = product.image_url
-        if not image_url and product.seller:
-            image_url = product.seller.logo_url
-        
-        if not image_url:
-            image_url = "https://via.placeholder.com/400x400.png?text=Producto"
+        settings = get_settings()
+        image_url = resolve_image_url(
+            product.image_url,
+            product.seller.logo_url if product.seller else None,
+            fallback=settings.DEFAULT_PRODUCT_IMAGE_URL,
+        )
 
         data = {
             "chat_id": to,
@@ -317,7 +316,6 @@ class TelegramClient(MessagingService):
         }
 
         if product.product_url:
-            settings = get_settings()
             formatted_url = get_formatted_product_url(product.product_url, settings.PRODUCT_URL_MESSAGE)
             data["reply_markup"] = {
                 "inline_keyboard": [[{"text": "Ver detalles / Comprar", "url": formatted_url}]]
@@ -347,12 +345,17 @@ class TelegramClient(MessagingService):
                     return True
                 except httpx.HTTPError as e2:
                     logger.error("Error sending Telegram photo (plain fallback): %s", e2)
-                    return False
             except httpx.HTTPError as e:
                 logger.error("Error sending Telegram photo message: %s", e)
-                return await self.send_message(
-                    to, f"{product.name}\nPrecio: ${product.price:.2f}\n{product.product_url or ''}"
-                )
+
+        # Última red: la recomendación vale más que su foto. Si la imagen no se pudo enviar por
+        # lo que sea (URL caída, formato que Telegram no acepta, la propia API fallando), el
+        # producto igual llega como texto. Antes se devolvía False y el usuario nunca se
+        # enteraba de que existía ese producto.
+        logger.warning("Falling back to text for product %s", product.name)
+        return await self.send_message(
+            to, f"{product.name}\nPrecio: ${product.price:.2f}\n{product.product_url or ''}"
+        )
 
     async def send_options_message(self, to: str, text: str, options: list[dict[str, str]]) -> bool:
         """Send a message with inline buttons in Telegram."""
