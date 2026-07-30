@@ -26,14 +26,25 @@ from app.domain.ports import repositories
 DEFAULT_LOCALE = "es"
 
 # Una fila por publicación: traducción del idioma pedido (con respaldo), primera imagen y vendedor.
+#
+# `category`/`sub_category` salen ya como **etiqueta visible**, no como la clave guardada. La clave
+# (`alimentacion`) es lo que la base almacena, pero lo que consume el bot es texto para el modelo: el
+# prompt agrupa por categoría y `_build_embedding_text` la escribe en el documento que se vectoriza.
+# Mandar la clave metía `ALIMENTACION` en el prompt del LLM y desalineaba el texto del embedding
+# respecto a comida-justa, que sí usa la etiqueta.
+#
+# Se resuelve aquí, en SQL, y no con una caché en memoria: son 14 filas indexadas por clave primaria,
+# así que el JOIN es más barato que mantener un TTL coherente entre procesos. El `COALESCE` a tres
+# niveles conserva la regla de siempre — sin traducción en el idioma pedido se usa la española, y sin
+# ninguna se manda la clave cruda: mejor una palabra rara que perder la señal de categoría.
 PROJECTION = """
     SELECT p.id                AS id,
            t.title             AS name,
            p.price             AS price,
            p.is_available      AS is_available,
            t.content           AS description,
-           p.category          AS category,
-           p.sub_category      AS sub_category,
+           COALESCE(ct.label,  ct_es.label,  p.category)     AS category,
+           COALESCE(cst.label, cst_es.label, p.sub_category) AS sub_category,
            t.tags              AS tags,
            p.external_url      AS product_url,
            m.url               AS image_url,
@@ -63,6 +74,14 @@ PROJECTION = """
                LIMIT  1
            ) m ON TRUE
     LEFT   JOIN sellers s ON s.id = p.seller_id
+    LEFT   JOIN category_translations ct
+               ON ct.category_key = p.category AND ct.locale = :locale
+    LEFT   JOIN category_translations ct_es
+               ON ct_es.category_key = p.category AND ct_es.locale = :fallback_locale
+    LEFT   JOIN category_translations cst
+               ON cst.category_key = p.sub_category AND cst.locale = :locale
+    LEFT   JOIN category_translations cst_es
+               ON cst_es.category_key = p.sub_category AND cst_es.locale = :fallback_locale
     WHERE  p.kind = 'producto'
 """
 
@@ -129,22 +148,50 @@ class PostgresPostProductRepository(repositories.ProductRepository):
         return rows[0] if rows else None
 
     async def get_by_category(self, category: str) -> list[domain_models.Product]:
+        """Filtra por una rama del catálogo, no por una clave suelta.
+
+        `category_subtree_keys` devuelve la clave pedida más sus hijas activas, así que
+        `alimentacion` trae todo el catálogo de alimentación y `jugos` trae solo jugos. Con la
+        jerarquía sin modelar esto era indistinguible —todo era `alimentacion`—; ahora "categoría"
+        significa rama, y un mismo parámetro sirve para los dos niveles.
+        """
         return await self._fetch(
-            f"{PROJECTION} AND p.is_available AND p.category = :category",
+            f"""{PROJECTION}
+              AND p.is_available
+              AND EXISTS (
+                    SELECT 1 FROM category_subtree_keys(:category) k
+                    WHERE  k.key IN (p.category, p.sub_category)
+                  )
+            """,
             {"category": category},
         )
 
     async def search_by_text(self, query: str, limit: int = 20) -> list[domain_models.Product]:
+        """Coincidencia literal, con las categorías buscadas por su nombre visible.
+
+        Antes se comparaba `p.category ILIKE :pattern`, es decir la frase del usuario contra la
+        **clave**: `panadería` no encontraba nada porque el acento bastaba para no coincidir con
+        `panaderia`. `category_keys_matching` compara contra las etiquetas de cualquier idioma y
+        contra los alias, todo normalizado, de modo que `panadería`, `bakery` y `pan` llegan a la
+        misma rama.
+        """
         if not query or not query.strip():
             return await self._fetch(f"{PROJECTION} AND p.is_available LIMIT :limit", {"limit": limit})
 
         return await self._fetch(
             f"""{PROJECTION}
               AND p.is_available
-              AND (t.title ILIKE :pattern OR t.content ILIKE :pattern OR p.category ILIKE :pattern)
+              AND (
+                    t.title ILIKE :pattern
+                    OR t.content ILIKE :pattern
+                    OR EXISTS (
+                         SELECT 1 FROM category_keys_matching(:query) k
+                         WHERE  k.key IN (p.category, p.sub_category)
+                       )
+                  )
             LIMIT :limit
             """,
-            {"pattern": f"%{query}%", "limit": limit},
+            {"pattern": f"%{query}%", "query": query, "limit": limit},
         )
 
     async def _recommend(
