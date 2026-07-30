@@ -89,7 +89,10 @@ class HazloSanoPromptProvider(PromptProvider):
 
             lines = []
             for cat, prods in categorized.items():
-                lines.append(f"\nCATEGORY: {cat.upper()}")
+                # La categoría llega ya como etiqueta legible desde el repositorio ("Alimentación").
+                # Antes se escribía `cat.upper()`, que metía `ALIMENTACION` —una clave a gritos— en
+                # el prompt del modelo.
+                lines.append(f"\nCATEGORÍA: {cat}")
                 for p in prods:
                     tags_str = f" [Tags: {', '.join(p.get('tags', []))}]" if p.get("tags") else ""
                     lines.append(f"- {p['name']} (${p['price']}): {p.get('description', '')}{tags_str}")
