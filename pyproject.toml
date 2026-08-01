@@ -17,6 +17,9 @@ dependencies = [
     "geoalchemy2",
     "shapely",
     "tzdata>=2025.3",
+    # Frontmatter de los archivos de contenido de `scripts/publish.py`. Ya llegaba como
+    # dependencia transitiva de uvicorn[standard], pero aquí se importa directo.
+    "pyyaml",
 ]
 
 [dependency-groups]

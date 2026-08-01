@@ -65,6 +65,10 @@ class SocialPost(BaseModel):
     media: dict[MediaVariant, MediaAsset] = Field(default_factory=dict)
     overrides: dict[Network, dict[str, Any]] = Field(default_factory=dict)
 
+    content_hash: str = ""
+    """Huella del archivo de origen. Permite avisar de que el contenido cambió después de
+    publicarse, en vez de saltarlo en silencio por tener el mismo `id`."""
+
     def body_for(self, network: Network) -> str:
         """El copy de la red, o el del cuerpo si no lo sobreescribe.
 
