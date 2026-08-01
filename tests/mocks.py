@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 
 from app.domain.models import intent as intent_models
 from app.domain.models import message as message_models
+from app.domain.models import social_post as social_models
 from app.domain.models import user as user_models
 from app.domain.ports import repositories as ports
 from app.domain.ports import services as service_ports
@@ -110,3 +111,23 @@ class MockIntentResolver(service_ports.IntentResolver):
 class MockEmbeddingService(service_ports.EmbeddingService):
     async def generate_embedding(self, text: str) -> list[float]:
         return [0.0] * 768
+
+
+class InMemorySocialPostRepository(ports.SocialPostRepository):
+    def __init__(self):
+        self.posts: dict[str, str] = {}
+        self.deliveries: dict[str, dict[social_models.Network, social_models.PublishResult]] = {}
+
+    async def ensure_post(self, post_id: str, body_hash: str) -> None:
+        self.posts[post_id] = body_hash
+
+    async def get_deliveries(self, post_id: str) -> dict[social_models.Network, social_models.PublishResult]:
+        return dict(self.deliveries.get(post_id, {}))
+
+    async def record_delivery(self, post_id: str, result: social_models.PublishResult) -> None:
+        stored = self.deliveries.setdefault(post_id, {})
+        # Refleja el COALESCE del repositorio real: al reanudar, el adaptador devuelve el
+        # resultado final sin repetir la referencia, y perderla dejaría el video huérfano.
+        if result.remote_ref is None and (previous := stored.get(result.network)):
+            result = result.model_copy(update={"remote_ref": previous.remote_ref})
+        stored[result.network] = result
