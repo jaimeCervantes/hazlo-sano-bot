@@ -59,7 +59,7 @@ class MetaContainerPublisher(SocialPublisherPort):
         # obligaría a subirlo otra vez.
         return await self._publish_container(container_id, fallback_to_pending=True)
 
-    async def poll(self, remote_ref: str) -> PublishResult:
+    async def poll(self, remote_ref: str, media: MediaAsset | None = None) -> PublishResult:
         try:
             status = await self.client.get(remote_ref, params={"fields": self.status_field})
         except MetaGraphError as exc:

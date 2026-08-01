@@ -70,6 +70,23 @@ class Settings(BaseSettings):
     """Base pública donde se sirven los archivos de media. Instagram, Threads y TikTok no
     aceptan bytes: descargan el archivo desde una URL."""
 
+    YOUTUBE_CLIENT_ID: str = ""
+    YOUTUBE_CLIENT_SECRET: str = ""
+    YOUTUBE_REFRESH_TOKEN: str = ""
+    """Ojo: una app de Google Cloud en modo *Testing* invalida el refresh token cada 7
+    días. Hay que publicar la app o el comando se cae cada semana sin motivo aparente."""
+
+    YOUTUBE_DEFAULT_PRIVACY: str = "private"
+    """Arranca en privado a propósito: es más barato hacer público un video subido que
+    retirar uno que salió antes de tiempo."""
+
+    TIKTOK_CLIENT_KEY: str = ""
+    TIKTOK_CLIENT_SECRET: str = ""
+    TIKTOK_REFRESH_TOKEN: str = ""
+    TIKTOK_DEFAULT_MODE: str = "draft"
+    """`draft` manda el video a tus borradores y lo publicas desde el móvil; `direct`
+    publica solo, pero exige que TikTok haya auditado la app."""
+
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
 

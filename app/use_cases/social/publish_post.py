@@ -160,7 +160,7 @@ class PublishPostUseCase:
         publisher = self.publishers[delivery.network]
 
         if delivery.action is Action.RESUME:
-            return await publisher.poll(delivery.result.remote_ref)
+            return await publisher.poll(delivery.result.remote_ref, delivery.media)
 
         upstream = done.get(publisher.depends_on) if publisher.depends_on else None
         return await publisher.publish(post, delivery.media, upstream)
@@ -182,12 +182,15 @@ class PublishPostUseCase:
         if previous and previous.status is PublishStatus.PUBLISHED and not force:
             return PlannedDelivery(network, Action.SKIP, body, result=previous, problem="ya publicado")
 
-        # Reanudar es la razón de ser del ledger: el archivo ya viajó y sólo falta saber
-        # si el remoto terminó de procesarlo.
-        if previous and previous.status is PublishStatus.PENDING and previous.remote_ref:
-            return PlannedDelivery(network, Action.RESUME, body, result=previous)
-
         media = post.pick_media(publisher.accepted_media)
+
+        # Reanudar es la razón de ser del ledger: el archivo ya viajó y sólo falta saber
+        # si el remoto terminó de procesarlo. Se pasa la media igualmente porque una
+        # subida a YouTube interrumpida necesita mandar los bytes que faltan, y no se
+        # resuelve su URL pública: eso ya se hizo en el intento anterior.
+        if previous and previous.status is PublishStatus.PENDING and previous.remote_ref:
+            return PlannedDelivery(network, Action.RESUME, body, media=media, result=previous)
+
         if problem := self._media_problem(publisher, media):
             return PlannedDelivery(network, Action.BLOCKED, body, media=media, problem=problem)
 

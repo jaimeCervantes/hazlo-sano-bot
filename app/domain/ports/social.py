@@ -50,11 +50,15 @@ class SocialPublisherPort(ABC):
         de esa red.
         """
 
-    async def poll(self, remote_ref: str) -> PublishResult:
+    async def poll(self, remote_ref: str, media: MediaAsset | None = None) -> PublishResult:
         """Consulta el estado de una publicación `PENDING`.
 
         Solo la implementan las redes asíncronas. El caso de uso únicamente llama aquí
         cuando `publish` devolvió `PENDING`, así que las síncronas nunca llegan.
+
+        `media` llega porque reanudar no siempre es sólo preguntar: una subida
+        interrumpida a YouTube necesita el archivo para mandar los bytes que faltan.
+        Las redes que sólo consultan un contenedor lo ignoran.
         """
         raise NotImplementedError(f"{self.network.value} publica de forma síncrona: no hay nada que consultar")
 

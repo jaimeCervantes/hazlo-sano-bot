@@ -13,9 +13,12 @@ from .facebook_page import FacebookPagePublisher
 from .facebook_personal import FacebookPersonalPublisher
 from .instagram import InstagramPublisher
 from .meta_graph import MetaGraphClient
+from .oauth import google_auth, tiktok_auth
 from .telegram import TelegramPublisher
 from .threads import ThreadsPublisher
+from .tiktok import TikTokPublisher
 from .whatsapp_cloud import WhatsAppCloudPublisher
+from .youtube import YouTubePublisher
 
 THREADS_BASE_URL = "https://graph.threads.net"
 THREADS_API_VERSION = "v1.0"
@@ -60,6 +63,18 @@ def build_publishers(settings: Settings, *, open_browser: bool = True) -> dict[N
     if settings.FACEBOOK_APP_ID:
         publishers[Network.FACEBOOK_PERSONAL] = FacebookPersonalPublisher(
             settings.FACEBOOK_APP_ID, open_browser=open_browser
+        )
+
+    if settings.YOUTUBE_CLIENT_ID and settings.YOUTUBE_REFRESH_TOKEN:
+        publishers[Network.YOUTUBE] = YouTubePublisher(
+            google_auth(settings.YOUTUBE_CLIENT_ID, settings.YOUTUBE_CLIENT_SECRET, settings.YOUTUBE_REFRESH_TOKEN),
+            default_privacy=settings.YOUTUBE_DEFAULT_PRIVACY,
+        )
+
+    if settings.TIKTOK_CLIENT_KEY and settings.TIKTOK_REFRESH_TOKEN:
+        publishers[Network.TIKTOK] = TikTokPublisher(
+            tiktok_auth(settings.TIKTOK_CLIENT_KEY, settings.TIKTOK_CLIENT_SECRET, settings.TIKTOK_REFRESH_TOKEN),
+            default_mode=settings.TIKTOK_DEFAULT_MODE,
         )
 
     return publishers

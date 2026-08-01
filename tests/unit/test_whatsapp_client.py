@@ -79,9 +79,7 @@ async def test_a_relative_image_is_swapped_for_the_default_not_sent_raw(mock_asy
     mock_client_instance.post.return_value = mock_response
     mock_async_client_class.return_value.__aenter__.return_value = mock_client_instance
 
-    product = Product(
-        id=uuid.uuid4(), name="Pan de Masa Madre Natural", price=96.0, image_url="/logo.webp"
-    )
+    product = Product(id=uuid.uuid4(), name="Pan de Masa Madre Natural", price=96.0, image_url="/logo.webp")
 
     await make_client().send_product_message("5215559001234", product)
 

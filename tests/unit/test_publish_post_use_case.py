@@ -46,7 +46,7 @@ class FakePublisher(SocialPublisherPort):
         self._outcome = outcome
         self._poll_outcome = poll_outcome
         self.publish_calls: list[tuple[MediaAsset | None, PublishResult | None]] = []
-        self.poll_calls: list[str] = []
+        self.poll_calls: list[tuple[str, MediaAsset | None]] = []
 
     async def publish(self, post, media, upstream=None):
         self.publish_calls.append((media, upstream))
@@ -56,8 +56,8 @@ class FakePublisher(SocialPublisherPort):
             network=self.network, status=PublishStatus.PUBLISHED, remote_ref=f"{self.network.value}-1"
         )
 
-    async def poll(self, remote_ref):
-        self.poll_calls.append(remote_ref)
+    async def poll(self, remote_ref, media=None):
+        self.poll_calls.append((remote_ref, media))
         return self._poll_outcome or PublishResult(network=self.network, status=PublishStatus.PUBLISHED)
 
 
@@ -144,7 +144,9 @@ async def test_reanudar_consulta_el_contenedor_y_no_vuelve_a_subir(image):
 
     report = await use_case.execute(make_post([Network.INSTAGRAM], image))
 
-    assert ig.poll_calls == ["container-99"]
+    ref, media = ig.poll_calls[0]
+    assert ref == "container-99"
+    assert media is image, "YouTube necesita el archivo para mandar los bytes que falten"
     assert ig.publish_calls == [], "reanudar no debe volver a subir el archivo"
     assert host.calls == [], "reanudar no debe volver a resolver la URL pública"
     assert report.deliveries[0].action is Action.RESUME
