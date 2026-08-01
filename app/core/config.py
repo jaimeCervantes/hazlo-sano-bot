@@ -41,6 +41,35 @@ class Settings(BaseSettings):
     PRODUCT_URL_MESSAGE: str = "Hola, vi tu producto en Hazlo Sano, ¿me puedes dar informes?"
     DEFAULT_PRODUCT_IMAGE_URL: str = "https://hazlosano-telegram-catalogo-962754935342.northamerica-south1.run.app/logo.webp"
 
+    # --- Publicación multi-red (comando `publish`) ---
+    # Todo vacío por defecto: una red sin credenciales se salta con un aviso en vez de
+    # tumbar el comando, para poder ir activándolas de una en una.
+    META_GRAPH_VERSION: str = "v24.0"
+
+    INSTAGRAM_USER_ID: str = ""
+    INSTAGRAM_ACCESS_TOKEN: str = ""
+    """Suele ser el mismo token de Página. Si se deja vacío se reutiliza
+    FACEBOOK_PAGE_ACCESS_TOKEN."""
+
+    THREADS_USER_ID: str = ""
+    THREADS_ACCESS_TOKEN: str = ""
+    """Threads vive en graph.threads.net y emite su propio token: no sirve el de Página."""
+
+    TELEGRAM_PUBLISH_CHAT_ID: str = ""
+    WHATSAPP_PUBLISH_TO: str = ""
+    WHATSAPP_PUBLISH_TEMPLATE: str = ""
+    """Fuera de la ventana de 24 h, la Cloud API sólo admite plantillas preaprobadas.
+    No se puede difundir texto libre, así que el copy del post no viaja tal cual."""
+
+    WHATSAPP_PUBLISH_TEMPLATE_LANG: str = "es_MX"
+
+    FACEBOOK_APP_ID: str = ""
+    """Necesario para el Share Dialog del muro personal, que es el único destino sin API."""
+
+    SOCIAL_MEDIA_PUBLIC_BASE_URL: str = ""
+    """Base pública donde se sirven los archivos de media. Instagram, Threads y TikTok no
+    aceptan bytes: descargan el archivo desde una URL."""
+
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
 

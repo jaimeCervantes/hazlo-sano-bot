@@ -29,12 +29,25 @@ class SocialPublisherPort(ABC):
     requires_media: bool = False
     """Si no puede publicar solo texto."""
 
+    depends_on: Network | None = None
+    """Red cuya publicación necesita esta para existir.
+
+    El muro personal comparte la publicación de la Página, así que no puede salir antes
+    que ella. Declararlo aquí deja que el caso de uso ordene el fan-out en vez de que el
+    adaptador adivine una URL.
+    """
+
     @abstractmethod
-    async def publish(self, post: SocialPost, media: MediaAsset | None) -> PublishResult:
+    async def publish(
+        self, post: SocialPost, media: MediaAsset | None, upstream: PublishResult | None = None
+    ) -> PublishResult:
         """Publica y devuelve el resultado.
 
         Las redes asíncronas devuelven `PENDING` con `remote_ref` en cuanto la subida
         arranca; quien decide si esperar es el caso de uso, no el adaptador.
+
+        `upstream` sólo llega relleno si la red declara `depends_on`, y trae el resultado
+        de esa red.
         """
 
     async def poll(self, remote_ref: str) -> PublishResult:
