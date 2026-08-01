@@ -7,6 +7,7 @@ from app.domain.models.message import Message, MessageBase
 from app.domain.models.order import Order, OrderBase
 from app.domain.models.product import Product
 from app.domain.models.prompt import Prompt
+from app.domain.models.social_post import Network, PublishResult
 from app.domain.models.user import User, UserBase
 
 
@@ -150,3 +151,27 @@ class PromptRepository(ABC):
     @abstractmethod
     async def create(self, prompt: Prompt) -> Prompt:
         pass
+
+
+class SocialPostRepository(ABC):
+    """Ledger de publicaciones: qué salió, dónde y en qué estado.
+
+    Es lo que hace seguro reintentar. Sin él, un reintento tras un fallo parcial
+    republica en las redes que sí habían funcionado.
+    """
+
+    @abstractmethod
+    async def ensure_post(self, post_id: str, body_hash: str) -> None:
+        pass
+
+    @abstractmethod
+    async def get_deliveries(self, post_id: str) -> dict[Network, PublishResult]:
+        pass
+
+    @abstractmethod
+    async def record_delivery(self, post_id: str, result: PublishResult) -> None:
+        """Upsert por (post_id, network).
+
+        Se llama también con `PENDING`, en cuanto la subida arranca: guardar ahí el
+        `remote_ref` es lo que permite reanudar un video ya transferido en vez de resubirlo.
+        """

@@ -3,6 +3,14 @@ from .intent import IntentResult
 from .message import Message, MessageBase, MessageDirection, MessageType
 from .order import Order, OrderBase, OrderStatus
 from .product import Product, ProductBase
+from .social_post import (
+    MediaAsset,
+    MediaVariant,
+    Network,
+    PublishResult,
+    PublishStatus,
+    SocialPost,
+)
 from .user import User, UserBase
 
 __all__ = [
@@ -19,4 +27,10 @@ __all__ = [
     "ProductBase",
     "AiTrainingLog",
     "IntentResult",
+    "SocialPost",
+    "Network",
+    "MediaAsset",
+    "MediaVariant",
+    "PublishResult",
+    "PublishStatus",
 ]

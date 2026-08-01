@@ -7,6 +7,7 @@ from .product import Product
 from .prompt import PromptModel
 from .recommendation import ProductRecommendation
 from .seller import Seller
+from .social_post import SocialPost, SocialPostDelivery
 from .user import User
 
 __all__ = [
@@ -20,4 +21,6 @@ __all__ = [
     "AiTrainingLog",
     "ProductRecommendation",
     "PromptModel",
+    "SocialPost",
+    "SocialPostDelivery",
 ]
