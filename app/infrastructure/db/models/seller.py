@@ -19,6 +19,9 @@ class Seller(Base):
         UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
     )
     name: Mapped[str] = mapped_column(String)
+    # The `<handle>` in hazlosano.com/tienda/<handle>. Nullable: the bot creates sellers that
+    # never get a public page; the website always writes one.
+    slug: Mapped[str | None] = mapped_column(String, unique=True, nullable=True)
     category: Mapped[str] = mapped_column(String)
     phone: Mapped[str] = mapped_column(String, unique=True, index=True)
     url: Mapped[str | None] = mapped_column(String, nullable=True)

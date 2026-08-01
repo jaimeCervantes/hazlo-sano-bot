@@ -18,6 +18,8 @@ class User(Base):
     external_id: Mapped[str] = mapped_column(String, unique=True, index=True)  # phone, IG user ID, etc.
     name: Mapped[str | None] = mapped_column(String, nullable=True)
     email: Mapped[str | None] = mapped_column(Text, unique=True, nullable=True)
+    # The `<username>` in hazlosano.com/u/<username>. The website claims it; the bot never does.
+    username: Mapped[str | None] = mapped_column(Text, unique=True, nullable=True)
     email_verified: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     image: Mapped[str | None] = mapped_column(Text, nullable=True)
     last_latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
