@@ -101,3 +101,8 @@ tmp/
 # Cache & LLM Tooling
 .ruff_cache/
 .gemini/
+
+# Contenido a publicar: los posts reales y su media son contenido del negocio,
+# no código. Sólo se versiona el ejemplo.
+posts/*
+!posts/ejemplo.md
