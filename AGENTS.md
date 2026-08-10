@@ -1,83 +1,124 @@
 # Backend instructions
 
-This repository is a Python backend only. Keep instructions here focused on persistent repository norms. Use the dedicated skills for scaffolding and feature-delivery workflows.
+This repository is a Python 3.12 FastAPI backend. Keep this file focused on persistent repository norms and use the dedicated skills for detailed scaffolding and feature-delivery workflows.
 
-## Use the right instruction source
+## Skill invocation (mandatory)
 
-- Use `.agents/skills/fastapi-backend-scaffold/` when the task is project initialization, missing boilerplate, repo restructuring, dependency setup, Docker setup, or test-environment setup.
-- Use `.agents/skills/fastapi-bdd-feature/` when the task is a feature, bugfix, endpoint change, use-case change, or a behavior change that should start from a scenario and tests.
+Before any repository-changing task, load the relevant skill with the `Skill` tool:
+
+- `fastapi-backend-scaffold`: project initialization, missing or broken boilerplate, repository restructuring, dependencies, Docker, migrations/test setup, or base folder layout.
+- `fastapi-bdd-feature`: feature, bugfix, endpoint, use-case, domain behavior, query/command behavior, or refactor with behavior impact.
+
+Do not implement until the relevant skill is loaded. For documentation-only or agent-configuration work, no backend skill is required.
 
 ## Feature alignment gate (mandatory)
 
-- Before implementing any feature or behavior change, ask and capture:
-  - `Problem`: real friction being solved.
-  - `Savings`: expected savings (time, money, frustration, risk, operational load).
-  - `Why`: connection to the broader goal.
-- Propose the smallest valuable first slice and ask for explicit approval.
-- Do not write feature code/tests until the user approves that first slice.
+Before implementing a feature or behavior change, ask and capture:
 
-## Tooling baseline (uv-first)
+- `Problem`: the real friction being solved.
+- `Savings`: expected savings in time, money, frustration, risk, or operational load.
+- `Why`: connection to the broader product goal.
 
-- Use `uv` as the default package manager and command runner.
-- For new or repaired scaffolding, prefer `pyproject.toml` with `uv.lock`.
-- Add runtime dependencies with `uv add <package>`.
-- Add development/test dependencies with `uv add --dev <package>`.
+Propose the smallest valuable first slice and obtain explicit approval before writing feature code or tests.
+
+## Autonomous delivery mode (default)
+
+After alignment, deliver the approved slice end-to-end without stopping for routine per-file or per-command approvals.
+
+- Before coding, create or update `docs/features/<feature>.md` with the slice roadmap, scope, and acceptance criteria, and `features/<feature>.feature` with the planned scenarios.
+- The only approval checkpoints are:
+  1. Problem / Savings / Why plus the proposed first slice.
+  2. The slice roadmap and Gherkin scenarios together.
+- Once checkpoint 2 is approved, write tests first, implement from inner to outer layers, refactor as needed, and run validation to completion.
+- Future scenarios may be coarse and tagged `@future`; do not bind or implement them until their slice is current.
+- After each completed slice, append to `docs/features/<feature>-bitacora.md`. Record objective, decisions and rationale, touched areas, commands, validation results with counts, roadmap deviations, and follow-ups. End with `Recap` and `Proximos pasos (opciones)`.
+- Interrupt only for an irreversible or externally consequential action: destructive changes to data that is not yours, applying or rolling back a migration on a shared database, force-pushing, exposing/rotating secrets, publishing/deploying externally, or a discovery that invalidates the approved scope.
+- Tests, linting, local migration generation, and reversible fixtures are routine. Run them without asking and report the results accurately.
+- If the user requests step-by-step mode, use the per-artifact checkpoints in the feature skill for that task.
+
+## Branching and Git
+
+- If feature work starts on `main`, create `feat/<feature>` or `fix/<bug>` before the first artifact-changing step. If already on a relevant topic branch, remain there.
+- Use one branch for the roadmap; slices may be separate commits when the user asks for commits.
+- Never commit, push, merge, or open a PR unless the user explicitly requests it.
+- Preserve unrelated worktree changes and never rewrite or discard work you did not create.
+
+## Tooling baseline
+
+- Use `uv` for dependency management and command execution.
+- Add runtime dependencies with `uv add <package>` and development/test dependencies with `uv add --dev <package>`.
 - Run project commands with `uv run <command>` unless a repository-native wrapper already exists.
-- Do not create `requirements.txt` / `requirements-dev.txt` in new scaffolding unless the repository is already standardized on those files.
-
-## Sandbox fallback for uv
-
-- In restricted/sandboxed sessions, set local uv paths before running uv commands:
-  - PowerShell:
-    - `$env:UV_CACHE_DIR = '.uv-cache'`
-    - `$env:UV_PYTHON_INSTALL_DIR = '.uv-python'`
-- Use this one-liner when needed:
-  - `$env:UV_CACHE_DIR = '.uv-cache'; $env:UV_PYTHON_INSTALL_DIR = '.uv-python'; uv run ruff check src tests`
-- Apply the same prefix pattern to other uv commands (`uv sync`, `uv run pytest`, etc.) to avoid permission blocks.
+- Keep dependency and pytest configuration in `pyproject.toml`; do not add `requirements*.txt` or `pytest.ini` unless the repository deliberately changes standards.
+- In a restricted environment, prefix uv commands with `$env:UV_CACHE_DIR = '.uv-cache'; $env:UV_PYTHON_INSTALL_DIR = '.uv-python';`.
 
 ## Repository structure
 
-- Keep source code under `src/`.
-- `src/app/` is the FastAPI boundary: routers, schemas, dependencies, exception mapping, and app startup.
-  - use `src/app/api/v1/` to first endpoints version
-- `src/domain/` is pure business code: entities, value objects, domain services, ports, and domain errors.
-- `src/use_cases/` orchestrates application behavior using domain types and domain ports.
-- `src/infra/` contains concrete adapters such as SQLAlchemy repositories, DB models, external clients, and schedulers.
-- `features/` stores Gherkin specifications.
-- `tests/bdd/step_defs/` stores pytest-bdd step definitions.
-- `MUST` not include `src` directory as module root
+The repository uses the root as its import root. Do not introduce a `src/` package layout.
+
+- `app/api/`: FastAPI endpoints, dependencies, routing, transport validation, and exception mapping. API versioning is currently provided by the `/api/v1` route prefix, not an `app/api/v1/` directory.
+- `app/domain/models/`: business entities and value objects.
+- `app/domain/ports/`: repository and service interfaces.
+- `app/use_cases/`: application orchestration.
+- `app/infrastructure/`: SQLAlchemy persistence and external service adapters.
+- `app/core/`: shared configuration and technical setup.
+- `features/`: current Gherkin specifications.
+- `tests/bdd/step_defs/`: preferred pytest-bdd step definitions.
+- `tests/step_defs/` and `tests/features/`: legacy BDD locations; do not add new scenarios there, but keep them passing until migrated.
+- `alembic/versions/`: database migrations.
+
+Use imports rooted at `app`, for example `from app.domain...`; never import through `src`.
 
 ## Architecture rules
 
-- Inner layers must not import outer layers.
-- `src/domain/` must not depend on FastAPI, SQLAlchemy, or Pydantic.
-- Keep ports in `src/domain/ports.py` unless the existing repo already uses a different consistent location.
-- HTTP schemas belong in `src/app/api/v1/schemas/`.
-- SQLAlchemy models belong in `src/infra/db/` only.
+- Dependencies point inward: API and infrastructure may depend on use cases/domain, never the reverse.
+- New domain code must not depend on FastAPI, SQLAlchemy, transport-specific Pydantic schemas, settings, or concrete clients.
+- Use cases depend on domain models and ports, not concrete infrastructure or FastAPI.
+- Keep transport schemas and HTTP concerns in `app/api/` and SQLAlchemy models/repositories in `app/infrastructure/db/`.
+- Some legacy modules do not yet satisfy these boundaries. Do not expand those violations; when touching them, improve the boundary within the approved slice and protect the change with tests.
+- Prefer focused modules with one dominant responsibility. Split orchestration, mapping, persistence, and external-client concerns before a file becomes a mixed implementation unit.
 
 ## Runtime rules
 
-- In request-handling and application runtime paths, database and HTTP I/O must be async and non-blocking.
-- Prefer `asyncpg`, `aiosqlite`, or `mssql+aioodbc` according to the database actually used by the project. Do not install every driver by default.
-- Catch specific exceptions in `src/app/` and return structured JSON errors.
+- Database and HTTP I/O in request, use-case, adapter, and scheduled-job paths must be async and non-blocking.
+- Use the existing async SQLAlchemy/PostgreSQL stack; use `aiosqlite` only for isolated tests that need it.
+- Keep heavy CPU work off the event loop.
+- Catch specific exceptions at `app/api/` and map them to structured HTTP errors. Do not leak secrets or raw provider/database errors.
+- Business-critical values such as prices, order state, and payment decisions must remain deterministic; an LLM may explain or classify but must not own those decisions.
 
-## Coding rules
+## Coding and testing rules
 
 - Add strict type hints to every public function and method.
-- Use snake_case for functions and variables, PascalCase for classes.
+- Use `snake_case` for functions and variables and `PascalCase` for classes.
 - Add docstrings only where business logic is non-obvious.
-- Follow existing repository conventions before introducing new patterns.
-- Add or update tests for behavior changes.
-- If SQLAlchemy models change, add an Alembic migration.
-- **Refactoring and Clean Architecture:** If a file (especially a use case or service) grows too long or takes on multiple responsibilities, proactively propose and execute a refactoring to split it into a cohesive package with smaller, single-responsibility modules (e.g., separating session logic, search configuration, and UI response handling).
+- Follow existing conventions before introducing new abstractions or dependencies.
+- Add or update tests for every behavior change; write the relevant failing test before implementation.
+- Keep tests isolated and avoid shared mutable state.
+- Prefer unit tests for domain/use-case logic, pytest-bdd for business behavior, and async integration tests with `httpx.AsyncClient` only where real wiring matters.
+- Search for existing ports, fixtures, builders, and adapters before creating near-duplicates.
 
-## Default validation commands
+## Database migrations
+
+- If SQLAlchemy models change, create an Alembic migration and inspect both `upgrade()` and `downgrade()`.
+- Generate migrations locally with `uv run alembic revision --autogenerate -m "<description>"`.
+- Do not apply, downgrade, or stamp a shared database without explicit approval.
+- Verify the target database supports required PostgreSQL extensions such as PostGIS and pgvector before applying extension-dependent migrations.
+
+## Default validation
+
+Run the smallest focused command during development, then the complete applicable gates before reporting completion:
 
 - `uv run pytest`
-- `uv run pytest tests/bdd`
-- `uv run ruff check src tests`
-- `uv run ruff format src tests`
-- `uv run alembic upgrade head`
-- `uv run uvicorn src.app.main:app --reload`
+- `uv run ruff check app tests alembic scripts`
+- `uv run ruff format --check app tests alembic scripts`
+- `uv run alembic check` when models or migrations change and a configured database is available.
+- `uv run uvicorn app.main:app --reload` for an explicit local smoke test.
 
-If the repository already defines wrappers such as `make test` or `just test`, prefer the repository-native command instead of replacing it.
+If a command cannot run, state exactly what was skipped, why, and what remains unverified. Never imply a validation passed when it was not executed.
+
+## Change checklist
+
+1. Approved behavior and acceptance criteria are satisfied.
+2. Architecture boundaries are preserved or improved.
+3. Configuration and migrations are validated explicitly when touched.
+4. Tests cover the changed behavior and applicable quality gates pass.
+5. Backward compatibility and operational risk are assessed.

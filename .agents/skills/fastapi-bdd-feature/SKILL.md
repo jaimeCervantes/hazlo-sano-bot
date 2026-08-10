@@ -1,112 +1,148 @@
 ---
 name: fastapi-bdd-feature
-description: implement or change backend behavior in a fastapi clean-architecture project by working from a small gherkin scenario to tests and then code, using uv for execution and validation. use this skill for features, bug fixes, endpoint changes, query or command behavior, and domain-driven backend work that should be validated with pytest or pytest-bdd. do not use it for first-time project setup or boilerplate-only tasks; use the scaffold skill for that.
+description: Implement or change FastAPI backend behavior from an approved Gherkin scenario through tests and clean-architecture code. Use for features, bug fixes, endpoints, use cases, domain rules, query/command behavior, migrations tied to behavior, and behavior-impacting refactors. Do not use for initial setup or boilerplate-only work; use fastapi-backend-scaffold instead.
 ---
 
 # FastAPI BDD feature delivery
 
-Use this skill for behavior changes. Start from a small scenario, then tests, then implementation.
+Use this skill for behavior changes. Start with product alignment, define a small observable scenario, write tests, and implement from inner to outer layers.
 
-## Default workflow
+## Cadence
 
-0. Alignment gate (mandatory, no exceptions):
-  1. Ask the user for:
-     - **The Problem:** What real friction exists?
-     - **The Savings:** What do we save? (time, money, frustration, risk, operational load)
-     - **The Why:** How does it connect to the bigger goal? Purpose and direction
-  2. Propose the smallest valuable behavior slice based on the request.
-  3. Ask for explicit agreement before writing any feature code/tests.
-  4. If agreement is missing, stop and wait. Do not scaffold or implement.
-1. Ask clarifying questions only if a real blocker prevents implementation. Maximum: three concise questions.
-2. Create or update one Gherkin spec in `features/<feature_name>.feature`.
-3. Choose one priority scenario that can be implemented end-to-end in a small slice.
-4. Add or update tests first.
-5. Implement from inner layers outward:
-   - `src/domain/`
-   - `src/use_cases/`
-   - `src/infra/`
-   - `src/app/`
-6. If new dependencies are needed, use the best ones and add them with `uv add ...` or `uv add --dev ...` and sync the environment with `uv sync`.
-7. Run validations with `uv run ...` commands and report any migration command if models changed.
-8. Suggest the next scenario instead of forcing an artificial loop.
+`AGENTS.md` governs delivery cadence. Autonomous delivery is the default and has only two approval checkpoints:
 
-Use this exact prompt template in step 0:
-- Problem:
-- Savings:
-- Why:
-- Proposed first slice:
-- Do you approve this first slice before implementation? (yes/no)
+1. Problem / Savings / Why plus the proposed first slice.
+2. The slice roadmap and Gherkin scenarios together.
 
-## Blocker handling
+After checkpoint 2, complete the slice without asking permission for routine files, commands, tests, linting, local migration generation, or reversible fixtures. Stop only for the grave actions listed in `AGENTS.md` or when a discovery invalidates the approved scope.
 
-If a blocker appears (permissions, missing tooling, network restrictions, failed tests/install, or unclear scope), explicitly ask whether to continue by resolving the blocker now or stop and leave the task paused.
-If the blocker is likely caused by sandbox restrictions or elevated permission needs, request explicit permission to run the required command with escalation and then retry the failed command.
+## Workflow
+
+0. Run the alignment gate before writing feature code or tests. Use this template:
+
+   ```text
+   Problem:
+   Savings:
+   Why:
+   Proposed first slice:
+   Do you approve this first slice before implementation? (yes/no)
+   ```
+
+1. Ask clarifying questions only when a real blocker prevents a safe proposal. Ask at most three concise questions.
+2. Confirm the work is on a relevant topic branch. If currently on `main`, create `feat/<feature>` or `fix/<bug>`; do not switch away from an existing relevant topic branch.
+3. Write or update `docs/features/<feature>.md` with the ordered slices, scope, acceptance criteria, dependencies, and likely next evolution.
+4. Write or update `features/<feature>.feature` with business-readable scenarios and select one priority scenario for the current slice.
+5. Present the roadmap and feature file as the second and final approval checkpoint.
+6. After approval, add or update tests first and confirm the selected test fails for the intended reason.
+7. Implement only the approved scenario, from inner to outer layers:
+   - `app/domain/`
+   - `app/use_cases/`
+   - `app/infrastructure/`
+   - `app/api/`
+8. Refactor while green. Remove duplication and boundary leaks introduced or exposed by the slice without expanding scope unnecessarily.
+9. Add dependencies only when existing packages cannot solve the need cleanly. Use `uv add` or `uv add --dev`, then keep `uv.lock` synchronized.
+10. If persistence models changed, generate and inspect an Alembic migration. Applying it to a shared database remains an explicit approval boundary.
+11. Run focused tests during development and all applicable validation gates before completion.
+12. Append the slice result to `docs/features/<feature>-bitacora.md` as required by `AGENTS.md`.
+13. Report exact commands, pass/fail/skip counts, unverified risks, shared-resource writes, and a concrete next-slice option.
+
+When the user explicitly requests step-by-step mode, stop after each repository-changing step, list the changed artifacts and purpose, and wait for acceptance before continuing.
 
 ## Gherkin rules
 
-Use a compact feature file with business context when it is known or can be inferred safely.
+Keep the `.feature` file executable, compact, and centered on observable business behavior.
 
 ```gherkin
-Feature: [Feature Name]
+Feature: <business capability>
 
   Context:
-  - Problem: [real friction]
-  - Savings: [time, money, risk, or frustration saved]
-  - Why: [connection to the broader goal]
+  - Problem: <real friction>
+  - Savings: <time, money, risk, frustration, or operational load saved>
+  - Why: <connection to the broader goal>
 
-  As a [role]
-  I want to [action]
-  So that [benefit]
+  As a <role>
+  I want <capability>
+  So that <benefit>
+
+  @slice-1
+  Scenario: <observable behavior>
+    Given <concrete starting state>
+    When <action or event>
+    Then <observable result>
 ```
 
-Do not skip this framing stage. If context is incomplete, ask concise clarification questions and wait for explicit agreement on feature scope and the first scenario.
+- Keep Problem, Savings, and Why in the feature description so the specification is understandable alone.
+- Use concrete values from approved requirements, seeds, or stable fixtures. Never read production data merely to make a scenario concrete.
+- Use `Scenario Outline` and `Examples` when a rule has multiple meaningful cases, boundaries, mappings, or accepted/rejected inputs.
+- Use a data table when verifying structured stored state is clearer than many chained steps.
+- Tag scenarios by slice (`@slice-1`, `@slice-2`). Tag later slices `@future`, keep them coarse, and do not bind or bulk-register them until current.
+- Keep implementation details such as table names, ORM calls, and provider SDK methods out of business scenarios unless the behavior is explicitly technical.
+- Map every current scenario to pytest-bdd tests. Keep feature and step wording synchronized.
+- For a narrow unit-level regression with no useful business workflow, a `.feature` update may be skipped only when the reason is recorded in the roadmap and the regression test describes the behavior clearly.
 
-## Testing rules
+## Testing strategy
 
-- Prefer `pytest-bdd` for behavior-level coverage tied to the feature file.
-- Use unit tests with mocks for use-case logic.
-- Use async integration tests only when the behavior genuinely depends on infra wiring.
-- Keep test data minimal and focused on the scenario under implementation.
-- Do not overbuild multiple scenarios before the first one is green.
+Apply the testing pyramid and keep each test at the lowest layer that proves the behavior:
 
-Recommended validation commands:
-- `uv run pytest`
-- `uv run pytest tests/bdd`
-- `uv run ruff check src tests`
+1. Unit tests for domain and use-case rules using fakes for ports.
+2. Pytest-bdd tests for the approved cross-layer business scenario.
+3. Async API/integration tests with `httpx.AsyncClient` and dependency overrides when routing, validation, transactions, or adapter wiring matters.
+4. Real external-service tests only when explicitly required; otherwise stub at the HTTP/client boundary.
+
+- Keep tests small, isolated, deterministic, and free of shared mutable state.
+- Reuse existing fixtures, factories, fakes, and builders before adding another abstraction.
+- Avoid mocking the unit under test. Mock or fake outer boundaries.
+- Assert outcomes and contracts, not private implementation details.
+- A red test must fail for the intended missing behavior, not because of a broken fixture or environment.
+- Do not implement later scenarios before the current slice is green.
 
 ## Implementation rules
 
-- Follow repository conventions before introducing new abstractions.
-- Keep `src/domain/` free of FastAPI, SQLAlchemy, and Pydantic.
-- Keep HTTP schemas in `src/app/api/v1/schemas/`.
-- Catch specific exceptions in `src/app/` and map them to structured HTTP errors.
-- Make runtime DB and HTTP I/O async and non-blocking.
-- Write only the code needed to satisfy the selected scenario cleanly.
-- `MUST` not include `src` directory as module root
+- Use imports rooted at `app`; this repository does not use a `src/` package layout.
+- New domain code must remain independent of FastAPI, SQLAlchemy, settings, concrete clients, and transport-only Pydantic schemas.
+- Use cases depend on domain models and ports, not `app.infrastructure` implementations or FastAPI APIs.
+- Infrastructure implements ports and owns SQLAlchemy models, repositories, and external clients.
+- `app/api/` owns routing, dependency wiring, HTTP validation, and domain/application error mapping.
+- Make database and HTTP I/O async. Do not block the event loop with sync clients or heavy CPU work.
+- Catch specific errors at the API boundary and return structured responses without leaking secrets or provider internals.
+- Keep business-critical decisions deterministic. Do not delegate prices, payments, order state transitions, or authorization to an LLM.
+- Prefer the smallest correct change and existing abstractions over speculative frameworks or compatibility layers.
+- Split files when they mix orchestration, persistence, mapping, and transport concerns.
 
-## Coding Standards (STRICT)
+## Migration rules
 
-You already know PEP 8, Clean Code, Clean Architecture and SOLID principles. Apply them ruthlessly. Additionally, enforce these specific rules:
+When SQLAlchemy models under `app/infrastructure/db/` change:
 
-- **Typing:** EVERY function signature MUST have strict Python type hints (e.g., `def get_user(user_id: int) -> User:`).
-- **Docstrings:** Use Google-style docstrings ONLY for complex business logic. Do not write obvious docstrings for simple getters/setters.
-- **Error Handling:** Never return generic 500 errors. Catch specific exceptions in the `app` layer and return structured JSON responses.
-- **Naming:** Variables and functions `MUST` be in `snake_case`. Classes in `PascalCase`.
-- **Refactoring and Clean Architecture:** If a file (especially a use case or service) grows too long or takes on multiple responsibilities, proactively propose and execute a refactoring to split it into a cohesive package with smaller, single-responsibility modules.
+1. Generate a migration with `uv run alembic revision --autogenerate -m "<description>"`.
+2. Inspect generated operations, names, indexes, constraints, data backfills, and `downgrade()` manually.
+3. Add migration-focused tests or checks when data transformation or compatibility is non-trivial.
+4. Run `uv run alembic check` when a configured database is available.
+5. Never apply, downgrade, or stamp a shared database without explicit approval.
 
-## Migration rule
+## Validation
 
-If SQLAlchemy models under `src/infra/db/` change, report the exact Alembic command needed:
+Run focused tests first, then all applicable gates:
 
-```bash
-uv run alembic revision --autogenerate -m "<desc>"
+```powershell
+uv run pytest <focused-test-path>
+uv run pytest
+uv run ruff check app tests alembic scripts
+uv run ruff format --check app tests alembic scripts
 ```
 
-## What to avoid
+Use the local uv cache prefix from `AGENTS.md` if sandbox permissions require it. Report commands that were actually run and clearly identify anything skipped or blocked.
 
-- Do not stop after writing Gherkin if the task can be implemented now.
-- Do not ask the user for a "small scenario" if you can derive one from the request.
-- Do not turn every task into a multi-round ceremony.
-- Do not let outer layers leak into inner layers.
-- Do not jump into coding before problem framing and feature-scope agreement.
-- Do not start implementation without explicit user approval from the alignment gate.
+## Blockers
+
+- In autonomous mode, resolve routine blockers with best judgment and continue. Record deviations in the bitacora.
+- Ask only when an action is irreversible/externally consequential, scope is invalidated, credentials or inaccessible infrastructure are required, or two materially different product behaviors cannot be inferred safely.
+- Never silently skip a required validation or claim success from a test that did not run.
+
+## Avoid
+
+- Do not turn the alignment gate into repeated ceremony after the two approvals.
+- Do not stop after Gherkin when the approved slice can be implemented now.
+- Do not create new work under `src/` or add new BDD scenarios to legacy `tests/features/`.
+- Do not let API or infrastructure dependencies leak inward.
+- Do not overbuild multiple slices before learning from the first green scenario.
+- Do not apply migrations or write fixtures to shared resources without respecting the boundaries in `AGENTS.md`.
