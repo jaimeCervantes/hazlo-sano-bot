@@ -5,6 +5,7 @@ from typing import Any
 from app.domain.models.ai_log import AiTrainingLog
 from app.domain.models.message import Message, MessageBase
 from app.domain.models.order import Order, OrderBase
+from app.domain.models.practice import Practice
 from app.domain.models.product import Product
 from app.domain.models.prompt import Prompt
 from app.domain.models.social_post import Network, PublishResult
@@ -109,6 +110,32 @@ class ProductRepository(ABC):
     @abstractmethod
     async def search_by_text(self, query: str, limit: int = 20) -> list[Product]:
         """Fast relational text search (e.g. using ILIKE) for inline queries."""
+        pass
+
+
+class PracticeRepository(ABC):
+    """El catálogo de prácticas de los cuatro pilares, que administra comida-justa.
+
+    Este backend es **lector**: siembra el sitio, consulta el bot. Escribirlo desde los dos lados
+    sería una carrera sin árbitro sobre contenido curado.
+    """
+
+    @abstractmethod
+    async def pillar_for_intent(self, intent: str) -> str | None:
+        """El pilar que corresponde a una intención del resolutor, o None si no es de pilar."""
+        pass
+
+    @abstractmethod
+    async def recommend(
+        self,
+        embedding: list[float],
+        locale: str = "es",
+        pillar_key: str | None = None,
+        threshold: float | None = None,
+        limit: int = 1,
+        exclude_keys: list[str] | None = None,
+    ) -> list[Practice]:
+        """Las prácticas más cercanas a la consulta, con su ancla, su mínimo y su evidencia."""
         pass
 
 

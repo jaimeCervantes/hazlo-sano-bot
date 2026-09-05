@@ -15,6 +15,7 @@ from app.infrastructure.db.repositories.ai_log import PostgresAiTrainingLogRepos
 from app.infrastructure.db.repositories.message import PostgresMessageRepository
 from app.infrastructure.db.repositories.order import PostgresOrderRepository
 from app.infrastructure.db.repositories.post_product import PostgresPostProductRepository
+from app.infrastructure.db.repositories.practice import PostgresPracticeRepository
 from app.infrastructure.db.repositories.product import PostgresProductRepository  # noqa: F401
 from app.infrastructure.db.repositories.prompt import PostgresPromptRepository
 from app.infrastructure.db.repositories.recommendation import PostgresRecommendationRepository
@@ -39,6 +40,11 @@ async def get_product_repository(session: AsyncSession = Depends(get_db)) -> rep
     # El catálogo vive en `posts`, compartido con el sitio comida-justa. `PostgresProductRepository`
     # (tabla `products`) queda como referencia hasta que esa tabla se elimine.
     return PostgresPostProductRepository(session)
+
+
+async def get_practice_repository(session: AsyncSession = Depends(get_db)) -> repositories.PracticeRepository:
+    # El catálogo de prácticas lo administra comida-justa; aquí sólo se lee.
+    return PostgresPracticeRepository(session)
 
 
 async def get_ai_log_repository(session: AsyncSession = Depends(get_db)) -> repositories.AiTrainingLogRepository:
@@ -133,6 +139,7 @@ async def get_whatsapp_message_use_cases(
     order_repo=Depends(get_order_repository),
     embedding_service=Depends(get_embedding_service),
     recommendation_repo=Depends(get_recommendation_repository),
+    practice_repo=Depends(get_practice_repository),
 ) -> MessageUseCases:
     return MessageUseCases(
         message_repo=message_repo,
@@ -143,6 +150,7 @@ async def get_whatsapp_message_use_cases(
         order_repo=order_repo,
         embedding_service=embedding_service,
         recommendation_repo=recommendation_repo,
+        practice_repo=practice_repo,
     )
 
 
@@ -155,6 +163,7 @@ async def get_facebook_message_use_cases(
     order_repo: repositories.OrderRepository = Depends(get_order_repository),
     embedding_service: services.EmbeddingService = Depends(get_embedding_service),
     recommendation_repo: repositories.RecommendationRepository = Depends(get_recommendation_repository),
+    practice_repo: repositories.PracticeRepository = Depends(get_practice_repository),
 ) -> MessageUseCases:
     return MessageUseCases(
         message_repo=message_repo,
@@ -165,6 +174,7 @@ async def get_facebook_message_use_cases(
         order_repo=order_repo,
         embedding_service=embedding_service,
         recommendation_repo=recommendation_repo,
+        practice_repo=practice_repo,
     )
 
 
@@ -177,6 +187,7 @@ async def get_telegram_message_use_cases(
     order_repo: repositories.OrderRepository = Depends(get_order_repository),
     embedding_service: services.EmbeddingService = Depends(get_embedding_service),
     recommendation_repo: repositories.RecommendationRepository = Depends(get_recommendation_repository),
+    practice_repo: repositories.PracticeRepository = Depends(get_practice_repository),
 ) -> MessageUseCases:
     return MessageUseCases(
         message_repo=message_repo,
@@ -187,6 +198,7 @@ async def get_telegram_message_use_cases(
         order_repo=order_repo,
         embedding_service=embedding_service,
         recommendation_repo=recommendation_repo,
+        practice_repo=practice_repo,
     )
 
 

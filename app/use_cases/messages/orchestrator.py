@@ -5,6 +5,7 @@ from app.domain.models import message as message_models
 from app.domain.models import user as user_models
 from app.domain.ports import repositories, services
 
+from .practices import PracticeAdvisor
 from .response import MessageResponder
 from .search import ProductSearcher
 from .session import SessionResolver
@@ -23,6 +24,7 @@ class MessageUseCases:
         order_repo: repositories.OrderRepository,
         embedding_service: services.EmbeddingService,
         recommendation_repo: repositories.RecommendationRepository,
+        practice_repo: repositories.PracticeRepository | None = None,
     ):
         self.message_repo = message_repo
         self.user_repo = user_repo
@@ -35,6 +37,12 @@ class MessageUseCases:
             product_repo=product_repo, embedding_service=embedding_service, recommendation_repo=recommendation_repo
         )
         self.responder = MessageResponder(messaging_service=messaging_service, message_repo=message_repo)
+        # Opcional a propósito: si el catálogo de prácticas no está disponible, el bot sigue
+        # contestando exactamente como antes. Que falte el consejo degrada la respuesta, no la
+        # tumba, y así este cambio no puede dejar sin servicio a los 484 mensajes que ya funcionan.
+        self.practice_advisor = (
+            PracticeAdvisor(practice_repo=practice_repo, embedding_service=embedding_service) if practice_repo else None
+        )
 
     async def handle(self, msg: message_models.IncomingMessage) -> None:
         # 0. Deduplicate
@@ -103,6 +111,20 @@ class MessageUseCases:
                 and (intent_result.intent in product_related_intents or is_more_request)
                 and intent_result.confidence > 0.5
             ):
+                # 5.5 Practice first, catalogue second.
+                #
+                # Sus intenciones SON los cuatro pilares y 69 de sus 92 sesiones pidieron uno; en las
+                # 69 lo único que sabía hacer era buscar algo que vender. Ahora primero se ofrece qué
+                # hacer —con su ancla y el estudio que lo sostiene— y después lo que hay cerca para
+                # hacerlo. Es la composición que el sitio ya hace en la sección local de cada pilar.
+                #
+                # No se ofrece al pedir «más opciones»: ahí la persona está paginando el catálogo y
+                # repetirle el consejo sería ruido.
+                if self.practice_advisor and not is_more_request:
+                    practice = await self.practice_advisor.advise(query=msg.text, intent_name=intent_result.intent)
+                    if practice:
+                        await self.responder.send_practice(msg, user, practice)
+
                 # 6. Semantic Search
                 recommended_products, current_session = await self.searcher.search_and_update_session(
                     query=msg.text,

@@ -2,7 +2,10 @@ import logging
 from typing import Any
 
 from app.domain.models import message as message_models
+from app.domain.models.practice import Practice
 from app.domain.ports import repositories, services
+
+from .practices import format_practice
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +31,23 @@ class MessageResponder:
                 channel=msg.channel,
             )
             await self.message_repo.create(outgoing_message)
+
+    async def send_practice(self, msg: message_models.IncomingMessage, user: Any, practice: Practice) -> None:
+        """Envía la práctica antes que los productos, y la deja registrada como cualquier respuesta.
+
+        Se guarda con su clave y no con su texto entero: el mensaje se reconstruye del catálogo, y
+        lo que interesa saber después es qué se recomendó, no cómo estaba redactado ese día.
+        """
+        await self.messaging_service.send_message(msg.sender_id, format_practice(practice))
+        await self.message_repo.create(
+            message_models.MessageBase(
+                user_id=user.id,
+                type=message_models.MessageType.TEXT,
+                content=f"Práctica: {practice.key}",
+                direction=message_models.MessageDirection.OUTGOING,
+                channel=msg.channel,
+            )
+        )
 
     async def send_products(
         self, msg: message_models.IncomingMessage, user: Any, recommended_products: list[Any], settings: Any
