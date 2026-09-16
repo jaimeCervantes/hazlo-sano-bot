@@ -1,5 +1,6 @@
 import uuid
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 from app.domain.models import intent as intent_models
 from app.domain.models import message as message_models
@@ -75,10 +76,63 @@ class InMemoryMessageRepository(ports.MessageRepository):
         return sorted(msgs, key=lambda x: x.timestamp, reverse=True)[:limit]
 
 
+class InMemoryRecommendationRepository(ports.RecommendationRepository):
+    """Las sesiones de recomendación en memoria, con la aceptación incluida.
+
+    Guarda objetos sueltos y no filas porque es lo único que el orquestador lee de ellas: `id`,
+    `intent`, `query`, `product_ids`, `created_at` y `accepted_at`.
+    """
+
+    def __init__(self):
+        self.sessions: list[SimpleNamespace] = []
+
+    async def create(
+        self,
+        user_id: str,
+        intent: str,
+        query: str | None = None,
+        message_id: uuid.UUID | None = None,
+        product_ids: list[uuid.UUID] | None = None,
+        accepted: bool = True,
+    ) -> SimpleNamespace:
+        now = datetime.now(UTC)
+        session = SimpleNamespace(
+            id=uuid.uuid4(),
+            user_id=user_id,
+            intent=intent,
+            query=query,
+            message_id=message_id,
+            product_ids=[str(pid) for pid in (product_ids or [])],
+            created_at=now,
+            accepted_at=now if accepted else None,
+        )
+        self.sessions.append(session)
+        return session
+
+    async def get_last_by_user(self, user_id: str) -> SimpleNamespace | None:
+        owned = [s for s in self.sessions if s.user_id == user_id]
+        return max(owned, key=lambda s: s.created_at) if owned else None
+
+    async def add_product_ids(self, recommendation_id: uuid.UUID, product_ids: list[uuid.UUID]) -> None:
+        for session in self.sessions:
+            if session.id == recommendation_id:
+                known = set(session.product_ids)
+                known.update(str(pid) for pid in product_ids)
+                session.product_ids = list(known)
+                return
+
+    async def mark_accepted(self, recommendation_id: uuid.UUID) -> None:
+        for session in self.sessions:
+            if session.id == recommendation_id and session.accepted_at is None:
+                session.accepted_at = datetime.now(UTC)
+                return
+
+
 class MockWhatsAppService(service_ports.MessagingService):
     def __init__(self):
         self.sent_messages: list[dict] = []
         self.sent_products: list[dict] = []
+        self.sent_options: list[dict] = []
 
     async def send_message(self, to: str, content: str) -> bool:
         print(f"Mock send_message called with to: {to}, content: {content}")
@@ -92,6 +146,7 @@ class MockWhatsAppService(service_ports.MessagingService):
 
     async def send_options_message(self, to: str, text: str, options: list[dict[str, str]]) -> bool:
         print(f"Mock send_options_message called with to: {to}, text: {text}, options: {options}")
+        self.sent_options.append({"to": to, "text": text, "options": options})
         return True
 
     async def start_typing_indicator(self, to: str, message_id: str | None = None) -> None:
@@ -109,7 +164,13 @@ class MockIntentResolver(service_ports.IntentResolver):
 
 
 class MockEmbeddingService(service_ports.EmbeddingService):
+    def __init__(self):
+        # Se guarda lo que se pidió embeber porque es la única forma de comprobar, desde fuera, con
+        # qué consulta se buscó: al aceptar una oferta la consulta es la original, no el «sí».
+        self.embedded_texts: list[str] = []
+
     async def generate_embedding(self, text: str) -> list[float]:
+        self.embedded_texts.append(text)
         return [0.0] * 768
 
 

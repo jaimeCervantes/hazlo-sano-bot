@@ -12,6 +12,22 @@ from .session import SessionResolver
 
 logger = logging.getLogger(__name__)
 
+# Los cuatro pilares, tal como los nombra el resolutor de intenciones. Aquí el bot da consejo y
+# **ofrece** buscar; no vuelca el catálogo.
+PILLAR_INTENTS = (
+    "Sleep and rest",
+    "Natural and nutritious food",
+    "Conscious movement and exercise",
+    "Emotional and psychological health",
+)
+
+# La intención de quien ya pidió un producto con todas sus letras. A esa persona no se le vuelve a
+# preguntar si quiere que busquemos: ya lo dijo.
+CATALOGUE_INTENT = "Find product or service"
+
+# Por debajo de esta confianza no se hace nada con la intención: ni se busca ni se ofrece.
+_MIN_CONFIDENCE = 0.5
+
 
 class MessageUseCases:
     def __init__(
@@ -92,55 +108,56 @@ class MessageUseCases:
                 exclude_ids,
                 intent_result,
                 is_more_request,
+                is_offer_accept,
                 response_text,
             ) = await self.session_resolver.resolve(msg=msg, user=user, settings=settings)
 
-            if not is_more_request:
+            # Ni al paginar el catálogo ni al aceptar la oferta hay consejo que dar: las dos son
+            # respuestas a algo que el bot ya preguntó, no consultas nuevas.
+            if not is_more_request and not is_offer_accept:
                 await self.responder.send_message(msg, user, response_text)
 
-            product_related_intents = [
-                "Find product or service",
-                "Sleep and rest",
-                "Natural and nutritious food",
-                "Conscious movement and exercise",
-                "Emotional and psychological health",
-            ]
+            # Quien pidió catálogo —explícitamente, paginando o aceptando la oferta— recibe catálogo.
+            wants_catalogue = (
+                is_more_request or is_offer_accept or (intent_result and intent_result.intent == CATALOGUE_INTENT)
+            )
+            asked_about_pillar = intent_result and intent_result.intent in PILLAR_INTENTS
 
-            if (
-                intent_result
-                and (intent_result.intent in product_related_intents or is_more_request)
-                and intent_result.confidence > 0.5
-            ):
-                # 5.5 Practice first, catalogue second.
-                #
-                # Sus intenciones SON los cuatro pilares y 69 de sus 92 sesiones pidieron uno; en las
-                # 69 lo único que sabía hacer era buscar algo que vender. Ahora primero se ofrece qué
-                # hacer —con su ancla y el estudio que lo sostiene— y después lo que hay cerca para
-                # hacerlo. Es la composición que el sitio ya hace en la sección local de cada pilar.
-                #
-                # No se ofrece al pedir «más opciones»: ahí la persona está paginando el catálogo y
-                # repetirle el consejo sería ruido.
-                if self.practice_advisor and not is_more_request:
-                    practice = await self.practice_advisor.advise(query=msg.text, intent_name=intent_result.intent)
-                    if practice:
-                        await self.responder.send_practice(msg, user, practice)
+            if intent_result and intent_result.confidence > _MIN_CONFIDENCE and (wants_catalogue or asked_about_pillar):
+                if wants_catalogue:
+                    # 6. Semantic Search
+                    recommended_products, current_session = await self.searcher.search_and_update_session(
+                        query=msg.text,
+                        intent_name=intent_result.intent,
+                        user=user,
+                        settings=settings,
+                        exclude_ids=exclude_ids,
+                        current_session=current_session,
+                        is_more_request=is_more_request or is_offer_accept,
+                    )
 
-                # 6. Semantic Search
-                recommended_products, current_session = await self.searcher.search_and_update_session(
-                    query=msg.text,
-                    intent_name=intent_result.intent,
-                    user=user,
-                    settings=settings,
-                    exclude_ids=exclude_ids,
-                    current_session=current_session,
-                    is_more_request=is_more_request,
-                )
-
-                # 7. Response Sending
-                if len(recommended_products) > 0:
-                    await self.responder.send_products(msg, user, recommended_products, settings)
+                    # 7. Response Sending
+                    if len(recommended_products) > 0:
+                        await self.responder.send_products(msg, user, recommended_products, settings)
+                    else:
+                        await self.responder.send_fallback_no_products(msg, is_more_request)
                 else:
-                    await self.responder.send_fallback_no_products(msg, is_more_request)
+                    # 6'. Práctica primero, oferta después.
+                    #
+                    # Sus intenciones SON los cuatro pilares y 69 de sus 92 sesiones pidieron uno; en
+                    # las 69 lo único que sabía hacer era buscar algo que vender. Ahora primero se
+                    # ofrece qué hacer —con su ancla y el estudio que lo sostiene— y después se
+                    # **pregunta** si además busca qué hay cerca para hacerlo. Lo segundo ya no se
+                    # da por hecho: la mitad comercial de la respuesta ahora se pide.
+                    if self.practice_advisor:
+                        practice = await self.practice_advisor.advise(query=msg.text, intent_name=intent_result.intent)
+                        if practice:
+                            await self.responder.send_practice(msg, user, practice)
+
+                    # 7'. La oferta se guarda antes de enviarse: si el envío falla, lo que queda es
+                    # una oferta que nadie vio, y no un sí que no encuentra qué buscar.
+                    await self.searcher.open_offer(user=user, intent_name=intent_result.intent, query=msg.text)
+                    await self.responder.send_catalog_offer(msg, user, has_location=user.last_latitude is not None)
 
         except Exception as e:
             logger.error("Error handling message: %s", e)

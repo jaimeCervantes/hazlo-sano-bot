@@ -5,6 +5,7 @@ from app.domain.models import message as message_models
 from app.domain.models.practice import Practice
 from app.domain.ports import repositories, services
 
+from .offer import OFFER_BUTTON_TITLE, OFFER_CALLBACK, build_offer_text
 from .practices import format_practice
 
 logger = logging.getLogger(__name__)
@@ -44,6 +45,36 @@ class MessageResponder:
                 user_id=user.id,
                 type=message_models.MessageType.TEXT,
                 content=f"Práctica: {practice.key}",
+                direction=message_models.MessageDirection.OUTGOING,
+                channel=msg.channel,
+            )
+        )
+
+    async def send_catalog_offer(self, msg: message_models.IncomingMessage, user: Any, has_location: bool) -> None:
+        """Pregunta si buscamos, en vez de mandar el catálogo sin que nadie lo pida.
+
+        En Telegram va con botón, que es lo que ya hace «ver más opciones» y lo que convierte la
+        respuesta en un toque. En WhatsApp y Facebook `send_options_message` degrada a una viñeta de
+        texto que no aporta nada al lado de la instrucción de responder, así que ahí va el mensaje
+        limpio.
+
+        Se guarda como cualquier respuesta: es la conversación, y sin ella el modelo no entendería
+        el «sí» que viene después.
+        """
+        text = build_offer_text(has_location=has_location)
+
+        if msg.channel == message_models.MessageChannel.TELEGRAM:
+            await self.messaging_service.send_options_message(
+                msg.sender_id, text, options=[{"title": OFFER_BUTTON_TITLE, "id": OFFER_CALLBACK}]
+            )
+        else:
+            await self.messaging_service.send_message(msg.sender_id, text)
+
+        await self.message_repo.create(
+            message_models.MessageBase(
+                user_id=user.id,
+                type=message_models.MessageType.TEXT,
+                content=text,
                 direction=message_models.MessageDirection.OUTGOING,
                 channel=msg.channel,
             )
