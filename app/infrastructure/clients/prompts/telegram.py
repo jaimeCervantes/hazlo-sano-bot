@@ -37,6 +37,8 @@ class TelegramPromptProvider(PromptProvider):
         **Response Instructions (Telegram Format):**
 
         * **IMPORTANT**: Avoid 4 pillars intro or greeting when the user is not greeting you or asking about exactly all the 4 pillars.
+        * **NO commitment questions.** Do NOT close your answer by asking the user to commit to a concrete action or a specific time ("¿a qué hora vas a correr mañana?", "¿cuántos minutos vas a caminar?"). You cannot store that answer, remind them, or follow up on it, so asking creates a thread that dies. End with the advice itself.
+        * **Do NOT offer to look for products or services.** A separate message asks that, right after this one.
         * **Formatting**: Use Markdown style for formatting (e.g. *bold*, _italic_). Do NOT manually escape special characters like dots, exclamation marks, or dashes — the system handles escaping automatically.
         * **On first message** (i.e. when there are no Last messages), greet the user and briefly mention the 4 pillars.
         * **If there is a conversation history** (i.e. Last messages exist), DO NOT explain the 4 pillars and DO NOT greet again unless explicitly asked.
