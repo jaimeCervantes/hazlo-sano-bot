@@ -1,0 +1,158 @@
+# Bitácora — Catálogo a petición
+
+## Slice 1 — La oferta sustituye al volcado (2026-09-16)
+
+### Objetivo
+
+Que una consulta de los cuatro pilares deje de terminar en un volcado de fichas de producto que
+nadie pidió, y que el consejo deje de cerrarse con una pregunta de compromiso —«¿a qué hora vas a
+correr?»— a la que este bot no puede dar seguimiento porque no guarda nada de lo que le contesten.
+
+### Decisiones y por qué
+
+1. **Preguntar en vez de mandar, con el patrón que ya existía.** «¿Te gustaría ver más opciones?»
+   lleva tiempo haciendo exactamente esto un paso más adelante: pregunta, botón, y la búsqueda solo
+   ocurre si alguien la pide. La oferta de catálogo es ese mismo mecanismo aplicado a la primera
+   tanda de productos, no un mecanismo nuevo.
+
+2. **`Find product or service` no pregunta.** Quien escribe «¿dónde consigo miel cruda?» ya pidió el
+   catálogo. Preguntárselo otra vez sería fricción pura y haría la conversación más larga para
+   llegar al mismo sitio. La oferta solo aparece donde el catálogo se sentía invasivo: las cuatro
+   intenciones de pilar.
+
+3. **La oferta es la sesión que ya existía, con una columna más.** `product_recommendations` guarda
+   `intent`, `query`, `product_ids` y `created_at`: todo lo que hace falta para buscar más tarde ya
+   se guardaba al buscar ahora. Lo único que faltaba era saber si la persona dijo que sí, y eso es
+   `accepted_at`. La alternativa —deducir la oferta pendiente del último mensaje saliente del log—
+   no habría necesitado migración, pero deja el estado implícito en una bitácora de texto y no
+   permite contar cuántas ofertas se aceptan, que es justo la señal de producto que este slice
+   quería producir.
+
+4. **Una fecha y no un booleano.** Es la forma que ya tienen `user_practices.stopped_at` (0053) y la
+   moderación de publicaciones (0040): el hecho lleva su cuándo pegado. Además de «sí quería», se
+   podrá saber si el sí llega en el momento o al día siguiente.
+
+5. **El relleno hacia atrás no es cosmético.** Sin `UPDATE ... SET accepted_at = created_at`, toda
+   sesión anterior quedaría «ofrecida y sin contestar», y el primer «sí» de esas personas —semanas
+   después, en otra conversación— reabriría una búsqueda de hace meses. Se rellena con `created_at`
+   y no con `now()` para no afirmar que el histórico entero se aceptó el día del despliegue, que
+   además arruinaría la métrica desde el primer día.
+
+6. **Dos vías para decir que sí, porque ninguna basta sola.** La lista de palabras no cubre «de
+   acuerdo» ni «me parece bien»; la clasificación del modelo se equivoca con «va» y «sale», que aquí
+   significan sí. Se aceptan las dos: intención `Confirmation` con confianza > 0.5, o un mensaje
+   corto con un sí dentro. Con un cortafuegos: una negación en la frase la descarta entera, porque
+   sin él «si no me late» contaba como un sí.
+
+7. **Aceptar no repite el consejo.** Va directo a buscar, igual que «ver más opciones». Quien
+   contesta «sí» no está haciendo una consulta nueva: está contestando a lo que se le preguntó, y la
+   consulta que vale para buscar es la de entonces, no el «sí».
+
+8. **La oferta se guarda antes de enviarse.** Si falla el envío, lo que queda es una oferta que
+   nadie vio —inofensiva—. Al revés quedaría un sí que no encuentra qué buscar.
+
+9. **El mensaje lleva la instrucción de responder aunque en Telegram haya botón.** El botón es el
+   camino corto, no el único, y en WhatsApp y Facebook `send_options_message` degrada a texto:
+   escribir es lo único que se puede hacer ahí. La mención de la ubicación solo va a quien no la ha
+   compartido; a quien ya la compartió, pedírsela otra vez es ruido.
+
+10. **La pregunta de compromiso se apaga en los dos prompts del código, sabiendo que el código no es
+    lo que manda.** La instrucción viva está en la tabla `prompts` y el texto del proveedor es solo
+    la red de seguridad cuando la fila no existe. La fila la actualizó Jaime el mismo día sobre el
+    prompt `id = 2`, y dejó una copia que **sí** conserva el gancho: esa copia es la semilla del
+    slice 3, y volver a ella será cambiar el nombre al que apuntan
+    `WHATSAPP_SYSTEM_INSTRUCTIONS_NAME` / `TELEGRAM_SYSTEM_INSTRUCTIONS_NAME`.
+
+11. **Ofrecer prácticas para elegir se documentó como slice 2 y se dejó *después* del slice 3, no
+    antes.** Es lo contrario del orden en que se pidió, y es a propósito: una lista de prácticas que
+    no se pueden adoptar es una carta sin cocina. Elegir tiene que guardar algo (`user_practices`,
+    que ya existe desde la 0053) para que ofrecer signifique algo.
+
+12. **Pasos de BDD síncronos con `asyncio.run`.** pytest-bdd 8.1 no espera corrutinas: un paso
+    `async def` se habría quedado sin ejecutar fingiendo que pasó. Es lo que ya hacía
+    `test_dynamic_prompts.py`.
+
+### Ficheros tocados
+
+Nuevos:
+
+- `app/use_cases/messages/offer.py` — el texto de la oferta, su botón, su ventana y el
+  reconocimiento de un sí.
+- `alembic/versions/0056_2026-09-16_add_recommendation_accepted_at.py`.
+- `features/catalog_on_request.feature`, `docs/features/catalog-on-request.md`, esta bitácora.
+- `tests/bdd/step_defs/test_catalog_on_request.py`, `tests/unit/test_catalog_offer.py`.
+
+Modificados:
+
+- `app/use_cases/messages/orchestrator.py` — el flujo se bifurca: quien pidió catálogo recibe
+  catálogo; quien preguntó por un pilar recibe consejo, práctica y **oferta**.
+- `app/use_cases/messages/session.py` — reconoce la aceptación (botón y texto) y deja de repetir el
+  cálculo de edad y de ids vistos en tres sitios.
+- `app/use_cases/messages/search.py` — `open_offer` abre la sesión sin buscar; buscar sobre una
+  oferta pendiente la marca aceptada.
+- `app/use_cases/messages/response.py` — `send_catalog_offer`, con botón en Telegram y texto en el
+  resto, guardada como cualquier otra respuesta.
+- `app/domain/ports/repositories.py` — `create(accepted=...)` y `mark_accepted`.
+- `app/infrastructure/db/models/recommendation.py`, `app/infrastructure/db/repositories/recommendation.py`.
+- `app/infrastructure/clients/prompts/hazlo_sano.py`, `.../telegram.py` — sin pregunta de
+  compromiso y sin ofrecer productos dentro del consejo.
+- `tests/mocks.py` — repositorio de recomendaciones en memoria; el mock de embeddings ahora recuerda
+  qué se le pidió embeber.
+- `pyproject.toml` — registrada la marca `slice-1` que pytest-bdd genera desde la etiqueta.
+
+### Validación
+
+| comando | resultado |
+| --- | --- |
+| `uv run pytest tests/bdd/step_defs/test_catalog_on_request.py -q` (antes de implementar) | 5 failed, 2 passed — rojo por el motivo buscado: el bot mandaba productos sin preguntar |
+| `uv run pytest -q` | **153 passed, 2 failed** |
+| `uv run pytest -q --deselect tests/test_search_golden.py` | **152 passed, 3 deselected** |
+| `uv run ruff check app tests alembic scripts` | 5 errores, **los 5 preexistentes** en `2026_04_19_1424-b2e05c09c374_add_logo_url_to_seller.py` (`UP035`, `I001`, `UP007`×3). Sobre `app/use_cases app/domain app/infrastructure/db tests`: *All checks passed* |
+| `uv run ruff format --check` sobre los ficheros de este slice | 16 already formatted (se reformatearon dos líneas propias en `search.py` y en el fichero de pasos) |
+| `uv run alembic heads` | `0056_2026_09_16 (head)` — una sola cabeza |
+| `uv run alembic current` | `0055_2026_09_07` — la base compartida **no** se tocó |
+| `uv run alembic check` | `FAILED: Target database is not up to date`, que es exactamente lo esperado con la migración sin aplicar |
+
+**Los 2 fallos de `tests/test_search_golden.py` son previos a este slice.** Se comprobó: con el
+árbol limpio (`git stash -u`) fallan igual. Hablan con la base compartida por SQL y lo que afirman
+es el estado de los datos —«210 productos siguen sin indexar»—, no código de este cambio.
+
+**Lo que no se pudo verificar:** que la migración aplique de verdad. `alembic upgrade head` solo se
+puede correr contra la base compartida, que es parada obligatoria. La `0056` está escrita y
+encadenada, pero **no ejecutada**.
+
+### Desviaciones del roadmap
+
+- El slice 2 del documento (ofrecer prácticas para elegir) quedó descrito **después** del slice 3
+  (guardar la adopción), invirtiendo el orden en que se pidieron. La razón está en la decisión 11.
+- Se añadió al prompt una segunda instrucción que no estaba en el checkpoint: no ofrecer productos
+  dentro del consejo. Sin ella, el modelo seguía diciendo «puedo buscarte opciones» y la oferta de
+  después quedaba repetida.
+
+### Recap
+
+El bot ya no vende sin preguntar. En los cuatro pilares contesta con el consejo, la práctica y **una
+pregunta**: si quiere que busquemos productos y servicios. Solo si contesta que sí —con el botón en
+Telegram o escribiendo en cualquier canal, dentro de la hora siguiente— se hace la búsqueda, con la
+consulta original y no con el «sí». Quien pide un producto con todas sus letras lo sigue recibiendo
+directo. La pregunta de compromiso se apagó, y cada oferta queda registrada como ofrecida o como
+aceptada, que es la primera vez que se puede medir cuánta gente quiere el catálogo.
+
+Falta aplicar la `0056`. La rama es `feat/catalog-on-request` y **no hay commit**: `AGENTS.md`
+prohíbe commitear sin que se pida.
+
+### Próximos pasos (opciones)
+
+1. **Aplicar la `0056` a la base compartida.** Es lo único que falta de este slice y necesita tu
+   aprobación. Se puede revisar antes con `uv run alembic upgrade head --sql`. **Va antes que el
+   despliegue de la imagen:** el modelo ya declara `accepted_at`, así que el bot nuevo contra la
+   base vieja fallaría en cada `INSERT` de recomendación.
+2. **Medir la oferta al cabo de unas semanas.** `SELECT count(*) FILTER (WHERE accepted_at IS NULL)`
+   contra `product_recommendations` responde por primera vez qué proporción de la gente quiere el
+   catálogo. Si casi nadie acepta, el problema no era el volcado sino el catálogo.
+3. **Slice 3: guardar la práctica adoptada** en `user_practices` con `source` del canal, que es lo
+   que reabre la pregunta de compromiso con sentido.
+4. **Decidir los dos pendientes** del documento: si la oferta se manda cuando no hubo práctica, y si
+   un «no» explícito debe cerrarla en vez de dejarla caducar.
+
+**Pendiente de tu parte:** cuándo se aplica la migración, y si quieres commit en esta rama.
