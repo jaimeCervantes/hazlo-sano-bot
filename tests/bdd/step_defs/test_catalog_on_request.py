@@ -49,10 +49,14 @@ class ScriptedIntentResolver(service_ports.IntentResolver):
     def __init__(self):
         self.intent = "Health"
         self.confidence = 0.9
+        self.entities: dict = {}
 
     async def resolve(self, text: str, context=None) -> intent_models.IntentResult:
         return intent_models.IntentResult(
-            intent=self.intent, confidence=self.confidence, response_text=f"Respuesta a: {text}"
+            intent=self.intent,
+            confidence=self.confidence,
+            entities=dict(self.entities),
+            response_text=f"Respuesta a: {text}",
         )
 
 
@@ -152,6 +156,11 @@ def bot_reconoce_intencion(world, intent, confidence):
     world["intent_resolver"].confidence = confidence
 
 
+@given(parsers.parse('el modelo propone buscar "{terminos}"'))
+def modelo_propone_terminos(world, terminos):
+    world["intent_resolver"].entities = {"search_terms": terminos}
+
+
 @given(parsers.parse('el bot ofreció buscar productos hace {minutes:d} minutos para la consulta "{query}"'))
 def oferta_de_hace_minutos(world, minutes, query):
     _open_offer(world, query, timedelta(minutes=minutes))
@@ -210,6 +219,12 @@ def busca_con_la_consulta_original(world, query):
     assert any(query in text for text in embedded), embedded
 
 
+@then(parsers.parse('el bot no busca productos para la consulta "{query}"'))
+def no_busca_con_esa_consulta(world, query):
+    embedded = world["embedding_service"].embedded_texts
+    assert not any(query in text for text in embedded), embedded
+
+
 @then("la oferta queda marcada como aceptada")
 def oferta_aceptada(world):
     sessions = world["recommendation_repo"].sessions
@@ -242,4 +257,22 @@ def test_oferta_caducada():
 
 @scenario(FEATURE, "Quien pide un producto no tiene que pedirlo dos veces")
 def test_pedido_explicito_no_pregunta():
+    pass
+
+
+# ── Escenarios del slice 1b ───────────────────────────────────────────────────
+
+
+@scenario(FEATURE, "Se busca con los términos concretos que propuso el modelo")
+def test_busca_con_los_terminos_del_modelo():
+    pass
+
+
+@scenario(FEATURE, "Sin términos del modelo se busca con el mensaje, como siempre")
+def test_sin_terminos_busca_con_el_mensaje():
+    pass
+
+
+@scenario(FEATURE, "Quien pide un producto también se beneficia de los términos")
+def test_pedido_explicito_usa_los_terminos():
     pass

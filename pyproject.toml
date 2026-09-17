@@ -40,7 +40,8 @@ markers = [
     "bdd: Behavior-driven development tests",
     # pytest-bdd convierte cada etiqueta de Gherkin en una marca. Las de slice son las que el
     # roadmap usa para decir qué entrega cubre cada escenario.
-    "slice-1: Scenarios delivered by the current slice",
+    "slice-1: Scenarios delivered by the first slice",
+    "slice-1b: Scenarios delivered by the current slice",
 ]
 
 [tool.ruff]

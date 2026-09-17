@@ -7,7 +7,7 @@ from app.domain.ports import repositories, services
 
 from .practices import PracticeAdvisor
 from .response import MessageResponder
-from .search import ProductSearcher
+from .search import ProductSearcher, search_terms
 from .session import SessionResolver
 
 logger = logging.getLogger(__name__)
@@ -124,10 +124,24 @@ class MessageUseCases:
             asked_about_pillar = intent_result and intent_result.intent in PILLAR_INTENTS
 
             if intent_result and intent_result.confidence > _MIN_CONFIDENCE and (wants_catalogue or asked_about_pillar):
+                # Con qué texto se busca.
+                #
+                # «Alimentación» queda a 0.34-0.41 de TODOS los productos del catálogo, mientras que
+                # un pedido concreto queda a 0.30: el umbral corta justo en medio de esa banda, y por
+                # eso tres de cada cuatro búsquedas volvían vacías. El modelo sí sabe qué haría falta
+                # —escribía «como cortinas opacas o tés relajantes» en su propia respuesta— y ahora
+                # lo dice donde se puede usar. Con esos cuatro sustantivos la misma consulta encuentra
+                # las sales de lavanda a 0.333.
+                #
+                # El mensaje NO se concatena: «No tiene más comida?» es una pregunta, y su vecino más
+                # cercano en el catálogo era un libro con una pregunta en el título. El embedding
+                # captura la forma, no solo el tema.
+                query = search_terms(intent_result.entities) or msg.text
+
                 if wants_catalogue:
                     # 6. Semantic Search
                     recommended_products, current_session = await self.searcher.search_and_update_session(
-                        query=msg.text,
+                        query=query,
                         intent_name=intent_result.intent,
                         user=user,
                         settings=settings,
@@ -156,7 +170,11 @@ class MessageUseCases:
 
                     # 7'. La oferta se guarda antes de enviarse: si el envío falla, lo que queda es
                     # una oferta que nadie vio, y no un sí que no encuentra qué buscar.
-                    await self.searcher.open_offer(user=user, intent_name=intent_result.intent, query=msg.text)
+                    #
+                    # Se guardan los términos y no la pregunta porque `query` es con lo que hay que
+                    # volver a buscar cuando la persona diga que sí, minutos después. La pregunta
+                    # humana no se pierde: vive en `messages`, que es su sitio.
+                    await self.searcher.open_offer(user=user, intent_name=intent_result.intent, query=query)
                     await self.responder.send_catalog_offer(msg, user, has_location=user.last_latitude is not None)
 
         except Exception as e:

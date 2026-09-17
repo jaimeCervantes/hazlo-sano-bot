@@ -55,6 +55,32 @@ Feature: Catálogo a petición
     Then el bot envía los productos encontrados
     And el bot no ofrece buscar productos
 
+  @slice-1b
+  Scenario: Se busca con los términos concretos que propuso el modelo
+    Given una persona escribe "no puedo dormir"
+    And el bot reconoce la intención "Sleep and rest" con confianza 0.9
+    And el modelo propone buscar "cortinas opacas, té relajante, antifaz para dormir"
+    When el bot atiende el mensaje
+    Then el bot ofrece buscar productos y servicios relacionados
+    When la persona responde "sí"
+    Then el bot busca productos para la consulta "cortinas opacas, té relajante, antifaz para dormir"
+    And el bot no busca productos para la consulta "no puedo dormir"
+
+  @slice-1b
+  Scenario: Sin términos del modelo se busca con el mensaje, como siempre
+    Given el bot ofreció buscar productos hace 5 minutos para la consulta "no puedo dormir"
+    When la persona responde "sí"
+    Then el bot busca productos para la consulta "no puedo dormir"
+
+  @slice-1b
+  Scenario: Quien pide un producto también se beneficia de los términos
+    Given una persona escribe "¿dónde consigo miel cruda?"
+    And el bot reconoce la intención "Find product or service" con confianza 0.9
+    And el modelo propone buscar "miel cruda, miel de abeja local, apicultores"
+    When el bot atiende el mensaje
+    Then el bot busca productos para la consulta "miel cruda, miel de abeja local, apicultores"
+    And el bot envía los productos encontrados
+
   @slice-2 @future
   Scenario: El bot ofrece prácticas del pilar para elegir una
     Given una persona escribe "no puedo dormir"

@@ -7,6 +7,37 @@ from app.infrastructure.db.models import recommendation as recommendation_models
 
 logger = logging.getLogger(__name__)
 
+# Más largo que esto ya no son términos: es prosa.
+#
+# Y la prosa mide peor. El embedding de un texto largo es un promedio, y ese promedio se desliza
+# hacia el centro de masa del catálogo —que aquí es alimentación—, alejándose de todos los productos
+# a la vez. Medido con la conversación del 2026-09-16: buscar con el consejo entero (806 caracteres)
+# sobre sueño devolvía *Suero natural* y *Pan de Masa Madre*, y expulsaba al Triptófano y a las sales
+# de lavanda. Cuatro sustantivos devuelven las sales a 0.333.
+MAX_TERMS_LENGTH = 200
+
+
+def search_terms(entities: dict[str, Any] | None) -> str | None:
+    """Los sustantivos concretos que el modelo propuso buscar, o None si no dio ninguno.
+
+    Devolver None es una respuesta legítima: significa «busca con lo que escribió la persona», que
+    es lo que este bot hizo siempre. El campo llega de un JSON generado, así que puede venir como
+    lista, como cadena, vacío o como cualquier otra cosa; nada de eso puede tumbar una búsqueda.
+    """
+    if not entities:
+        return None
+
+    raw = entities.get("search_terms")
+    if isinstance(raw, list):
+        raw = ", ".join(str(item) for item in raw)
+    if not isinstance(raw, str):
+        return None
+
+    terms = " ".join(raw.split()).strip(" .,;")
+    if not terms:
+        return None
+    return terms[:MAX_TERMS_LENGTH]
+
 
 class ProductSearcher:
     def __init__(
