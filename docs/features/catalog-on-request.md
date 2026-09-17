@@ -109,6 +109,84 @@ sesión sigue viva. Una oferta de ayer no la revive un «sí» de hoy.
 - No cambia el catálogo de prácticas, ni el umbral, ni cuántas se ofrecen (una).
 - No toca `user_practices` ni `habit_repetitions`.
 
+## Slice 1b — Que la búsqueda encuentre lo que la oferta prometió (este)
+
+La primera prueba en producción (2026-09-16, 20:44–20:48) dejó el slice 1 en evidencia: **el
+mecanismo funciona y lo que viene después, no**. Cuatro ofertas, cuatro aceptaciones con botón — y
+tres de esas cuatro búsquedas devolvieron cero o un producto.
+
+| lo que se preguntó | con qué se buscó | candidatos bajo el umbral 0.35 |
+| --- | --- | --- |
+| «Sueño y descanso» | `Sueño y descanso. Sleep and rest` | **0** (el más cercano, Triptófano, a 0.383) |
+| «Alimentación» | `Alimentación. Natural and nutritious food` | 1 (Jugo Verde, 0.344) |
+| «No tiene más comida?» | `No tiene más comida?. Natural...` | **0** (el más cercano: *Libro ¿Qué come tu hijo?*) |
+| «Quiero algo con proteina» | `Quiero algo con proteina. Find product...` | 54 ✅ |
+
+Preguntar y no encontrar nada es **peor** que no preguntar: la oferta crea una expectativa que el
+catálogo no cumple. Antes el volcado era invasivo; ahora es una promesa rota.
+
+### Por qué falla: se busca con una palabra de pilar
+
+Una consulta genérica («Alimentación») queda a **0.34–0.41 de todos los productos a la vez**,
+mientras que un pedido concreto («proteína») queda a 0.30. El umbral corta justo en medio de esa
+banda. Y no es un problema de catálogo: el 2026-09-17 se indexaron 29 productos que faltaban y esas
+mismas tres consultas siguieron dando 0, 1 y 0 — con los seis vecinos más cercanos idénticos.
+
+Tampoco se arregla metiendo los mensajes del bot en la búsqueda, que era lo intuitivo. Medido con
+los textos reales: el consejo de sueño (806 caracteres) empuja la búsqueda hacia *Suero natural*,
+*Green Cleans* y *Pan de Masa Madre* — comida — y expulsa al Triptófano y a las sales de lavanda.
+**El embedding de un texto largo es un promedio**, y ese promedio se desliza hacia el centro de masa
+del catálogo, que aquí es alimentación. Añadir la práctica lo empeora un poco más: es lenguaje de
+conducta, no de producto.
+
+### Lo que sí funciona: que el modelo diga qué buscar
+
+En esa misma conversación el modelo **ya escribió** los términos buenos y el backend los tiró:
+
+> «¿Deseas que busquemos recursos o productos locales que faciliten tu higiene del sueño, **como
+> cortinas opacas o tés relajantes**?»
+
+Buscar con `cortinas opacas, té relajante, antifaz, sales de lavanda` devuelve las sales a 0.333.
+Buscar con `comida preparada, ensaladas, pollo, desayunos naturales` devuelve la Pechuga asada a
+**0.272**, que es justo lo que la persona esperaba ver.
+
+Así que el mismo impulso que hoy le hace ofrecer la búsqueda por su cuenta —y que el prompt no logra
+apagar, porque una sección entera titulada «Bridge & Connector» pesa más que un bullet— pasa a tener
+un sitio donde ir: un campo del JSON.
+
+| composición | sueño | alimentación | «más comida?» | proteína |
+| --- | --- | --- | --- | --- |
+| mensaje + intent (hoy) | 0 | 1 | 0 | 54 |
+| **términos + intent (este slice)** | **2** | **5** | **10** | **76** |
+| mensaje + términos + intent | 2 | 11 | 5 | 58 |
+
+Se elige `términos + intent` y **no** se concatena el mensaje: «No tiene más comida?» es una
+pregunta, y su vecino más cercano era un libro con una pregunta en el título. El embedding captura
+la forma, no solo el tema, y meterla empeora el resultado (5 candidatos a 0.304 en vez de 10 a
+0.280).
+
+### Qué cambia
+
+| dónde | cambio |
+| --- | --- |
+| Prompt (tabla `prompts` y los dos fallbacks del código) | `entities.search_terms`: 3–6 sustantivos concretos de productos o servicios que ayudarían. Y la prohibición de ofrecer la búsqueda pasa a ser **positiva**: no la ofrezcas, ponla ahí |
+| `app/use_cases/messages/search.py` | `search_terms()` normaliza lo que venga (lista o cadena), lo recorta a 200 caracteres y devuelve None si no hay nada |
+| `app/use_cases/messages/orchestrator.py` | La oferta se abre y la búsqueda directa se hace con los términos cuando existan; si no, con el mensaje, exactamente como hoy |
+| `product_recommendations.query` | Guarda los términos, que es con lo que hay que volver a buscar al aceptar. La pregunta humana no se pierde: vive en `messages`, que es su sitio |
+
+**Sin migración.** El recorte a 200 caracteres no es decorativo: sin él, un modelo que se explaye
+mete prosa donde deben ir sustantivos, y la prosa mide peor — que es justo lo que este slice acaba
+de medir.
+
+### Criterios de aceptación
+
+1. Con `entities.search_terms`, la oferta se abre con esos términos y aceptarla busca con ellos.
+2. Sin `search_terms` —modelo viejo, campo vacío o basura— se busca con el mensaje, como hoy.
+3. `Find product or service` también usa los términos cuando existen.
+4. Los términos se normalizan: lista o cadena, sin espacios de más, recortados, `None` si quedan
+   vacíos.
+5. El umbral **no se toca** en este slice: primero se mide en producción con términos buenos.
+
 ## Slice 2 (@future) — Ofrecer prácticas del pilar, no preguntar qué vas a hacer
 
 En vez de «¿qué vas a hacer mañana?», dar a elegir entre prácticas concretas del pilar:

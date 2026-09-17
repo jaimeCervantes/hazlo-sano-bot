@@ -156,3 +156,91 @@ prohíbe commitear sin que se pida.
    un «no» explícito debe cerrarla en vez de dejarla caducar.
 
 **Pendiente de tu parte:** cuándo se aplica la migración, y si quieres commit en esta rama.
+
+## Slice 1b — Que la búsqueda encuentre lo que la oferta prometió (2026-09-17)
+
+### Objetivo
+
+La primera prueba en producción dejó el slice 1 a medias: el mecanismo de la oferta funcionó —cuatro
+ofertas, cuatro aceptaciones con botón— y tres de esas cuatro búsquedas devolvieron cero o un
+producto. Preguntar y no encontrar nada es peor que no preguntar: antes el volcado era invasivo,
+ahora era una promesa rota.
+
+### Decisiones y por qué
+
+1. **El problema no era el catálogo, y se comprobó.** El 2026-09-17 se indexaron desde comida-justa
+   los 29 productos que faltaban. Las tres consultas siguieron dando 0, 1 y 0, con los seis vecinos
+   más cercanos idénticos. Lo que falla es el texto con el que se busca, no lo que hay en el índice.
+
+2. **Concatenar los mensajes del bot era lo intuitivo y es peor.** Medido con los textos reales: el
+   consejo de sueño (806 caracteres) empuja la búsqueda hacia *Suero natural*, *Green Cleans* y *Pan
+   de Masa Madre* —comida— y expulsa al Triptófano y a las sales de lavanda. El embedding de un
+   texto largo es un promedio que se desliza hacia el centro de masa del catálogo. La práctica lo
+   empeora otro poco: es lenguaje de conducta, no de producto.
+
+3. **Lo que gana es destilar: que el modelo diga qué buscar.** En esa misma conversación ya lo había
+   escrito —«como cortinas opacas o tés relajantes»— y el backend lo tiraba. Ahora va en
+   `entities.search_terms` y de ahí sale la consulta.
+
+4. **No se concatena el mensaje de la persona,** y esta fue la sorpresa: «No tiene más comida?»
+   **empeora** el resultado (5 candidatos a 0.304 en vez de 10 a 0.280) porque es una pregunta, y su
+   vecino más cercano en el catálogo era *Libro ¿Qué come tu hijo?*. El embedding captura la forma
+   interrogativa, no solo el tema.
+
+5. **Se mantiene el sufijo con la intención en inglés.** `términos + intent` gana a `términos` solos
+   en tres de los cuatro turnos medidos (5 vs 2, 10 vs 9, 76 vs 58).
+
+6. **Recorte a 200 caracteres.** No es cosmético: es la misma razón de la decisión 2. Sin él, un
+   modelo que se explaye mete prosa donde deben ir sustantivos y devuelve la búsqueda al problema
+   que este slice arregla.
+
+7. **Devolver `None` es una respuesta legítima.** Sin términos —prompt viejo, campo vacío, un número
+   donde debía ir texto— se busca con el mensaje, que es lo que el bot hizo siempre. Ningún JSON mal
+   formado puede tumbar una búsqueda.
+
+8. **`query` guarda los términos, no la pregunta.** Es con lo que hay que volver a buscar cuando la
+   persona diga que sí, minutos después. La pregunta humana no se pierde: vive en `messages`.
+
+9. **El umbral no se toca.** 0.35 cortaba justo en medio de la banda genérica (0.34–0.41). Con
+   términos buenos los aciertos caen a 0.27–0.33, así que primero se mide en producción y después se
+   decide, si hace falta.
+
+### Ficheros tocados
+
+- `app/use_cases/messages/search.py` — `search_terms()` y `MAX_TERMS_LENGTH`.
+- `app/use_cases/messages/orchestrator.py` — la consulta sale de los términos cuando existen.
+- `app/infrastructure/clients/prompts/telegram.py`, `.../hazlo_sano.py` — `search_terms` en el
+  formato de salida, y la prohibición de ofrecer la búsqueda pasa a ser positiva.
+- `features/catalog_on_request.feature`, `tests/bdd/step_defs/test_catalog_on_request.py`,
+  `tests/unit/test_search_terms.py`, `pyproject.toml` (marca `slice-1b`).
+
+### Validación
+
+| comando | resultado |
+| --- | --- |
+| `uv run pytest tests/unit/test_search_terms.py ...` (antes de implementar) | ImportError — rojo por la razón buscada |
+| `uv run pytest -q` | **165 passed, 1 xfailed** |
+| `uv run ruff check app tests` | All checks passed |
+| `uv run ruff format --check` | 34 files already formatted |
+
+El `xfail` que queda son los dos `[PRUEBA]`, que no se indexan: se sacan del catálogo.
+
+**Lo que no se puede verificar desde aquí:** que el modelo emita `search_terms` útiles. Eso se mide
+en la próxima conversación real, y la fila de `prompts` hay que actualizarla a mano.
+
+### Recap
+
+La oferta ya no promete lo que no puede cumplir. El mismo impulso que le hacía ofrecer la búsqueda
+por su cuenta —imposible de apagar con un bullet, porque enfrente tiene una sección entera titulada
+«Bridge & Connector»— ahora tiene un sitio donde ir: un campo del JSON que sí mueve la búsqueda.
+Medido sobre las consultas reales de ayer: 0→2 en sueño, 1→5 en alimentación, 0→10 en «no tiene más
+comida?», 54→76 en proteína.
+
+### Próximos pasos (opciones)
+
+1. **Pegar las dos líneas en la fila `prompts` id=2.** Sin eso el modelo no emite `search_terms` y el
+   backend sigue buscando con el mensaje: el código nuevo no rompe nada, pero tampoco cambia nada.
+2. **Volver a probar la conversación** y mirar `product_recommendations.query`: ahí se ve, sesión a
+   sesión, con qué se buscó de verdad.
+3. **Decidir el umbral** con esos datos en la mano.
+4. **Sacar los dos `[PRUEBA]` del catálogo**, que es lo único que queda del indexado.
