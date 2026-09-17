@@ -347,10 +347,10 @@ Build y ejecución para producción:
 
 ```bash
 # Build for production
-$env:IMAGE_TAG="v0.1.89";docker-compose -f docker-compose.prod.yml build
+$env:IMAGE_TAG="v0.1.91";docker-compose -f docker-compose.prod.yml build
 
 # Subir la imagen a GCP (Artifact Registry)
-docker push northamerica-south1-docker.pkg.dev/hazlosano/hazlo-sano-bots/whatsapp:v0.1.89
+docker push northamerica-south1-docker.pkg.dev/hazlosano/hazlo-sano-bots/whatsapp:v0.1.91
 
 # Run for production (localmente)
 docker-compose -f docker-compose.prod.yml up
@@ -362,7 +362,7 @@ Si prefieres construir la imagen directamente en los servidores de Google sin de
 
 ```bash
 # 1. Empacar, enviar a GCP y construir la imagen en Artifact Registry
-gcloud builds submit --tag northamerica-south1-docker.pkg.dev/hazlosano/hazlo-sano-bots/whatsapp:v0.1.89.
+gcloud builds submit --tag northamerica-south1-docker.pkg.dev/hazlosano/hazlo-sano-bots/whatsapp:v0.1.91.
 
 # 2. Desplegar la nueva imagen en Cloud Run (manteniendo tus variables de entorno intactas)
 gcloud run deploy whatsapp-bot \
