@@ -165,21 +165,22 @@ async def test_publications_from_the_website_now_compete_in_the_pool(golden: dic
 @pytest.mark.xfail(
     strict=True,
     reason=(
-        "31 productos a la venta no tienen embedding en es y son invisibles para el bot: el lote de "
-        "reventa de agosto de 2026 entró sin indexar. Indexar post_translations es de comida-justa; "
-        "este backend solo lee. Ver docs/features/catalog-on-request-bitacora.md"
+        "Quedan 2 productos '[PRUEBA]' de 2025 a la venta y sin indexar. A estos NO hay que "
+        "indexarlos: hay que sacarlos del catálogo, porque indexarlos pondría un producto de prueba "
+        "en la boca del bot ante una persona real. Los 29 que sí faltaban se indexaron desde "
+        "comida-justa el 2026-09-17. Ver docs/features/catalog-on-request-bitacora.md"
     ),
 )
 async def test_every_product_on_sale_is_indexed_in_spanish() -> None:
-    """Todo lo que está a la venta tiene que poder salir recomendado. Hoy no es verdad.
+    """Todo lo que está a la venta tiene que poder salir recomendado. Hoy casi.
 
     Se cuenta **solo `es`**, y no todas las locales como antes, porque es lo único que el bot puede
     llegar a ver: `search_posts_semantic` filtra `t.locale IN (p_locale, p_fallback_locale)` y tanto
-    el bot como estas pruebas la llaman con `('es','es')`. Las 179 traducciones inglesas sin
-    embedding no son alcanzables por ninguna consulta suya.
+    el bot como estas pruebas la llaman con `('es','es')`. Las traducciones inglesas sin embedding
+    no son alcanzables por ninguna consulta suya.
 
-    Va marcada como fallo conocido y `strict`: el día que el backfill corra, esta prueba pasará y
-    pytest fallará pidiendo que se borre el marcador, que es exactamente cuando hay que borrarlo.
+    Va marcada como fallo conocido y `strict`: el día que esos dos salgan del catálogo, esta prueba
+    pasará y pytest fallará pidiendo que se borre el marcador, que es cuando hay que borrarlo.
     """
     engine = create_async_engine(_database_url())
 
