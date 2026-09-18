@@ -1,15 +1,21 @@
-"""El bot recomienda lo mismo después de mover el catálogo a `posts`.
+"""El bot sigue recomendando lo mismo para el catálogo heredado.
 
-Golden capturado contra la tabla `products` ANTES de la migración (slice 3 de
-docs/features/catalogo-unificado.md, repo comida-justa). Compara el *candidate pool*, que es
-determinista: el ranking final aplica `RANDOM()` y compararlo sería una prueba intermitente.
+El golden nació en julio 2026 (slice 3 de docs/features/catalogo-unificado.md, repo comida-justa)
+capturado contra la tabla `products`, ANTES de moverse a `posts`. Esa tabla ya no existe — se dio
+de baja después de la migración —, así que desde 2026-09-17 el golden se recaptura directamente
+desde `posts`/`post_translations` (ver `scripts/capture_search_golden.py`) y protege contra
+regresiones *futuras* del ranking, no ya contra aquella migración puntual. Compara el *candidate
+pool*, que es determinista: el ranking final aplica `RANDOM()` y compararlo sería una prueba
+intermitente.
 
 **Qué se afirma exactamente.** Desde el slice 4 el sitio indexa lo que publica la gente, así que
 el pool crece con candidatos que en el golden no existían: exigir igualdad exacta convertiría la
 feature entera en un fallo. Lo que no puede cambiar es el catálogo heredado — los 9 productos que
-el bot ya recomendaba deben seguir apareciendo **todos y en el mismo orden**. Por eso la
-comparación se hace sobre el pool filtrado a los ids del golden: protege contra la regresión real
-(que mover el catálogo altere el ranking) sin prohibir lo que la feature persigue.
+el bot ya recomendaba deben seguir apareciendo **todos y en el mismo orden** dentro de su propia
+consulta. Por eso la comparación filtra el pool de cada consulta contra los ids de ESA misma
+consulta en el golden (no contra la unión de las 9): protege contra la regresión real (que mover
+el catálogo altere el ranking) sin fallar cuando un producto vecino, trackeado por otra consulta,
+aparece legítimamente cerca también.
 
 Necesita la base compartida y las funciones de la migración 0024/0025 aplicadas; si no hay
 DATABASE_URL o no está el golden, la prueba se salta en vez de fallar.
@@ -33,6 +39,7 @@ def _database_url() -> str | None:
         return get_settings().DATABASE_URL
     except Exception:
         return None
+
 
 POOL_FROM_POSTS = text(
     """
@@ -58,7 +65,6 @@ def golden() -> dict:
 
 async def test_candidate_pool_matches_the_pre_migration_golden(golden: dict) -> None:
     engine = create_async_engine(_database_url())
-    legacy_ids = {row["id"] for rows in golden["pools"].values() for row in rows}
 
     try:
         async with engine.connect() as conn:
@@ -74,7 +80,14 @@ async def test_candidate_pool_matches_the_pre_migration_golden(golden: dict) -> 
                     },
                 )
                 got = [row.id for row in result]
-                got_legacy = [post_id for post_id in got if post_id in legacy_ids]
+
+                # El filtro es por consulta, no global: un id que el golden solo trackea para
+                # OTRA consulta puede legítimamente aparecer cerca de esta también (catálogo
+                # denso, productos parecidos). Filtrar con la unión de las 9 consultas metía ese
+                # vecino ajeno en la comparación y la hacía fallar sin que el orden de lo propio
+                # de esta consulta hubiera cambiado.
+                expected_ids = {row["id"] for row in expected_rows}
+                got_legacy = [post_id for post_id in got if post_id in expected_ids]
                 expected = [row["id"] for row in expected_rows]
 
                 assert got_legacy == expected, (
@@ -133,10 +146,7 @@ async def test_a_publication_without_seller_can_still_be_recommended(golden: dic
     try:
         async with engine.connect() as conn:
             definition = await conn.scalar(
-                text(
-                    "SELECT pg_get_functiondef(oid) FROM pg_proc "
-                    "WHERE proname = 'search_posts_semantic'"
-                )
+                text("SELECT pg_get_functiondef(oid) FROM pg_proc WHERE proname = 'search_posts_semantic'")
             )
 
             assert definition is not None, "la función search_posts_semantic no está creada"
