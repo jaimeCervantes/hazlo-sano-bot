@@ -19,6 +19,12 @@ _PRACTICES_PER_ANSWER = 1
 # usar la guía de ayuda cuando el mensaje no va de los cuatro pilares.
 _MAX_DISTANCE = 0.45
 
+# El cierre de todo mensaje de consejo. Antes el catálogo se buscaba solo, sin preguntar; ahora
+# queda pendiente de que la persona diga que sí.
+_ASK_ABOUT_PRODUCTS = (
+    "¿Buscamos juntos productos o servicios cerca de ti para esto? Contéstame *sí* y te muestro opciones. 🔎"
+)
+
 
 class PracticeAdvisor:
     """Convierte una intención de pilar en una práctica concreta con su evidencia.
@@ -103,3 +109,15 @@ def format_practice(practice: Practice) -> str:
         lines += ["", f"_{practice.safety_note}_"]
 
     return "\n".join(lines)
+
+
+def compose_advice_message(response_text: str | None, practice: Practice | None) -> str:
+    """El consejo y su estudio en un solo mensaje, sin imponer el catálogo.
+
+    Antes salían en dos mensajes separados —consejo, luego práctica— y el catálogo se buscaba
+    solo en el mismo turno. Aquí van juntos y la búsqueda de productos queda pendiente de que la
+    persona diga que sí.
+    """
+    parts = [text for text in (response_text, format_practice(practice) if practice else None) if text]
+    parts.append(_ASK_ABOUT_PRODUCTS)
+    return "\n\n".join(parts)

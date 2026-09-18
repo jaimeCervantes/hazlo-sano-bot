@@ -10,7 +10,7 @@ Covers behaviour that isn't exercised by the broader BDD tests:
 """
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -18,6 +18,7 @@ import pytest
 from app.domain.models import intent as intent_models
 from app.domain.models import user as user_models
 from app.domain.models.message import IncomingMessage, MessageChannel, MessageDirection
+from app.domain.models.practice import Practice
 from app.use_cases.messages import MessageUseCases
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -54,6 +55,7 @@ def build_use_case(
     order_repo=None,
     embedding_service=None,
     recommendation_repo=None,
+    practice_repo=None,
 ):
     # Only set default if not provided
     if recommendation_repo is None:
@@ -69,6 +71,7 @@ def build_use_case(
         order_repo=order_repo or AsyncMock(),
         embedding_service=embedding_service or AsyncMock(),
         recommendation_repo=recommendation_repo,
+        practice_repo=practice_repo,
     )
 
 
@@ -381,3 +384,446 @@ async def test_reuse_recommendation_session_on_more_request():
     product_repo.search_semantic.assert_awaited_once()
     call_kwargs = product_repo.search_semantic.call_args.kwargs
     assert old_product_id in call_kwargs["exclude_ids"]
+
+
+# ── Producto vs consejo (docs/features/product-vs-advice-intent.md) ──────────
+
+
+@pytest.mark.asyncio
+async def test_product_intent_skips_advice_and_sends_products_only():
+    """Un pedido explícito de producto no antepone consejo ni práctica: solo productos."""
+    message_repo = AsyncMock()
+    message_repo.get_by_external_message_id.return_value = None
+    message_repo.create.return_value = make_saved_message("quiero miel")
+    message_repo.get_last_messages.return_value = []
+
+    user_repo = AsyncMock()
+    user_repo.get_by_external_id.return_value = make_user()
+
+    intent_resolver = AsyncMock()
+    intent_resolver.resolve.return_value = intent_models.IntentResult(
+        intent="Find product or service", confidence=0.9, response_text="Aquí tienes miel."
+    )
+
+    fake_product = MagicMock(id=uuid.uuid4(), name="Miel de abeja")
+    product_repo = AsyncMock()
+    product_repo.search_semantic.return_value = [fake_product]
+
+    embedding_service = AsyncMock()
+    embedding_service.generate_embedding.return_value = [0.1] * 768
+
+    practice_repo = AsyncMock()
+    messaging = AsyncMock()
+
+    uc = build_use_case(
+        message_repo=message_repo,
+        user_repo=user_repo,
+        messaging=messaging,
+        intent_resolver=intent_resolver,
+        product_repo=product_repo,
+        embedding_service=embedding_service,
+        practice_repo=practice_repo,
+    )
+
+    await uc.handle(make_incoming(text="quiero miel"))
+
+    messaging.send_product_message.assert_awaited_once_with("52155500001", fake_product)
+    messaging.send_message.assert_not_awaited()
+    practice_repo.pillar_for_intent.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_product_intent_without_matches_sends_fallback_without_advice():
+    """Sin coincidencias, va el mensaje de 'no encontrado', nunca el consejo del LLM."""
+    message_repo = AsyncMock()
+    message_repo.get_by_external_message_id.return_value = None
+    message_repo.create.return_value = make_saved_message("quiero algo raro")
+    message_repo.get_last_messages.return_value = []
+
+    user_repo = AsyncMock()
+    user_repo.get_by_external_id.return_value = make_user()
+
+    intent_resolver = AsyncMock()
+    intent_resolver.resolve.return_value = intent_models.IntentResult(
+        intent="Find product or service", confidence=0.9, response_text="Aquí tienes opciones."
+    )
+
+    product_repo = AsyncMock()
+    product_repo.search_semantic.return_value = []
+
+    embedding_service = AsyncMock()
+    embedding_service.generate_embedding.return_value = [0.1] * 768
+
+    messaging = AsyncMock()
+
+    uc = build_use_case(
+        message_repo=message_repo,
+        user_repo=user_repo,
+        messaging=messaging,
+        intent_resolver=intent_resolver,
+        product_repo=product_repo,
+        embedding_service=embedding_service,
+    )
+
+    await uc.handle(make_incoming(text="quiero algo raro"))
+
+    messaging.send_message.assert_awaited_once()
+    sent_text = messaging.send_message.call_args[0][1]
+    assert "Aquí tienes opciones." not in sent_text
+    assert "no encontré" in sent_text.lower()
+
+
+@pytest.mark.asyncio
+async def test_pillar_intent_combines_advice_and_practice_in_one_message_and_skips_search():
+    """Un pedido de consejo de pilar junta consejo + estudio en un solo mensaje y no busca productos."""
+    message_repo = AsyncMock()
+    message_repo.get_by_external_message_id.return_value = None
+    message_repo.create.return_value = make_saved_message("no puedo dormir")
+    message_repo.get_last_messages.return_value = []
+
+    user_repo = AsyncMock()
+    user_repo.get_by_external_id.return_value = make_user()
+
+    intent_resolver = AsyncMock()
+    intent_resolver.resolve.return_value = intent_models.IntentResult(
+        intent="Sleep and rest", confidence=0.95, response_text="Duerme 8 horas."
+    )
+
+    practice = Practice(
+        id=uuid.uuid4(),
+        key="sleep-mental-unload",
+        pillar_key="sleep",
+        title="La descarga mental",
+        summary="Escribir cinco minutos lo pendiente antes de dormir.",
+    )
+    practice_repo = AsyncMock()
+    practice_repo.pillar_for_intent.return_value = "sleep"
+    practice_repo.recommend.return_value = [practice]
+
+    embedding_service = AsyncMock()
+    embedding_service.generate_embedding.return_value = [0.1] * 768
+
+    product_repo = AsyncMock()
+    messaging = AsyncMock()
+
+    uc = build_use_case(
+        message_repo=message_repo,
+        user_repo=user_repo,
+        messaging=messaging,
+        intent_resolver=intent_resolver,
+        product_repo=product_repo,
+        embedding_service=embedding_service,
+        practice_repo=practice_repo,
+    )
+
+    await uc.handle(make_incoming(text="no puedo dormir"))
+
+    messaging.send_message.assert_awaited_once()
+    sent_text = messaging.send_message.call_args[0][1]
+    assert "Duerme 8 horas." in sent_text
+    assert "La descarga mental" in sent_text
+    assert "productos o servicios cerca" in sent_text.lower()
+
+    product_repo.search_semantic.assert_not_awaited()
+    product_repo.search_semantic_near.assert_not_awaited()
+    messaging.send_product_message.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_pillar_intent_without_practice_still_asks_and_skips_search():
+    """Sin práctica bajo el umbral, el consejo va solo pero con la misma pregunta de cierre."""
+    message_repo = AsyncMock()
+    message_repo.get_by_external_message_id.return_value = None
+    message_repo.create.return_value = make_saved_message("no puedo dormir")
+    message_repo.get_last_messages.return_value = []
+
+    user_repo = AsyncMock()
+    user_repo.get_by_external_id.return_value = make_user()
+
+    intent_resolver = AsyncMock()
+    intent_resolver.resolve.return_value = intent_models.IntentResult(
+        intent="Sleep and rest", confidence=0.95, response_text="Duerme 8 horas."
+    )
+
+    practice_repo = AsyncMock()
+    practice_repo.pillar_for_intent.return_value = "sleep"
+    practice_repo.recommend.return_value = []
+
+    embedding_service = AsyncMock()
+    embedding_service.generate_embedding.return_value = [0.1] * 768
+
+    product_repo = AsyncMock()
+    messaging = AsyncMock()
+
+    uc = build_use_case(
+        message_repo=message_repo,
+        user_repo=user_repo,
+        messaging=messaging,
+        intent_resolver=intent_resolver,
+        product_repo=product_repo,
+        embedding_service=embedding_service,
+        practice_repo=practice_repo,
+    )
+
+    await uc.handle(make_incoming(text="no puedo dormir"))
+
+    messaging.send_message.assert_awaited_once()
+    sent_text = messaging.send_message.call_args[0][1]
+    assert "Duerme 8 horas." in sent_text
+    assert "productos o servicios cerca" in sent_text.lower()
+
+    product_repo.search_semantic.assert_not_awaited()
+    messaging.send_product_message.assert_not_awaited()
+
+
+# ── Confirmación tras consejo pendiente (slice 2) ────────────────────────────
+
+
+def _pending_advice_offer(intent="Sleep and rest", query="no puedo dormir", product_ids=None, age=None):
+    offer = MagicMock()
+    offer.id = uuid.uuid4()
+    offer.intent = intent
+    offer.query = query
+    offer.product_ids = product_ids if product_ids is not None else []
+    offer.created_at = datetime.now(UTC) - age if age else datetime.now(UTC)
+    return offer
+
+
+@pytest.mark.asyncio
+async def test_confirmation_after_pending_advice_triggers_product_search():
+    """Un 'sí' tras el consejo busca con el pilar/consulta guardados, no con el texto 'sí'."""
+    message_repo = AsyncMock()
+    message_repo.get_by_external_message_id.return_value = None
+    message_repo.create.return_value = make_saved_message("sí")
+    message_repo.get_last_messages.return_value = []
+
+    user_repo = AsyncMock()
+    user_repo.get_by_external_id.return_value = make_user()
+
+    intent_resolver = AsyncMock()
+    intent_resolver.resolve.return_value = intent_models.IntentResult(
+        intent="Confirmation", confidence=0.95, response_text="✅ ¡Perfecto!"
+    )
+
+    pending_offer = _pending_advice_offer()
+    recommendation_repo = AsyncMock()
+    recommendation_repo.get_last_by_user.return_value = pending_offer
+
+    fake_product = MagicMock(id=uuid.uuid4(), name="Té de manzanilla")
+    product_repo = AsyncMock()
+    product_repo.search_semantic.return_value = [fake_product]
+
+    embedding_service = AsyncMock()
+    embedding_service.generate_embedding.return_value = [0.1] * 768
+
+    messaging = AsyncMock()
+
+    uc = build_use_case(
+        message_repo=message_repo,
+        user_repo=user_repo,
+        messaging=messaging,
+        intent_resolver=intent_resolver,
+        product_repo=product_repo,
+        embedding_service=embedding_service,
+        recommendation_repo=recommendation_repo,
+    )
+
+    await uc.handle(make_incoming(text="sí"))
+
+    embedding_service.generate_embedding.assert_awaited_once_with("no puedo dormir. Sleep and rest")
+    messaging.send_product_message.assert_awaited_once_with("52155500001", fake_product)
+    recommendation_repo.add_product_ids.assert_awaited_once()
+    assert recommendation_repo.add_product_ids.call_args[0][0] == pending_offer.id
+    messaging.send_message.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_confirmation_after_pending_advice_without_matches_sends_fallback():
+    message_repo = AsyncMock()
+    message_repo.get_by_external_message_id.return_value = None
+    message_repo.create.return_value = make_saved_message("claro")
+    message_repo.get_last_messages.return_value = []
+
+    user_repo = AsyncMock()
+    user_repo.get_by_external_id.return_value = make_user()
+
+    intent_resolver = AsyncMock()
+    intent_resolver.resolve.return_value = intent_models.IntentResult(
+        intent="Confirmation", confidence=0.9, response_text="✅ ¡Perfecto!"
+    )
+
+    recommendation_repo = AsyncMock()
+    recommendation_repo.get_last_by_user.return_value = _pending_advice_offer()
+
+    product_repo = AsyncMock()
+    product_repo.search_semantic.return_value = []
+
+    embedding_service = AsyncMock()
+    embedding_service.generate_embedding.return_value = [0.1] * 768
+
+    messaging = AsyncMock()
+
+    uc = build_use_case(
+        message_repo=message_repo,
+        user_repo=user_repo,
+        messaging=messaging,
+        intent_resolver=intent_resolver,
+        product_repo=product_repo,
+        embedding_service=embedding_service,
+        recommendation_repo=recommendation_repo,
+    )
+
+    await uc.handle(make_incoming(text="claro"))
+
+    messaging.send_message.assert_awaited_once()
+    sent_text = messaging.send_message.call_args[0][1]
+    assert "no encontré" in sent_text.lower()
+    assert "¡Perfecto!" not in sent_text
+
+
+@pytest.mark.asyncio
+async def test_confirmation_without_pending_offer_sends_response_text():
+    """Sin oferta previa (o ya consumida), Confirmation se comporta como antes: solo el texto del LLM."""
+    message_repo = AsyncMock()
+    message_repo.get_by_external_message_id.return_value = None
+    message_repo.create.return_value = make_saved_message("sí")
+    message_repo.get_last_messages.return_value = []
+
+    user_repo = AsyncMock()
+    user_repo.get_by_external_id.return_value = make_user()
+
+    intent_resolver = AsyncMock()
+    intent_resolver.resolve.return_value = intent_models.IntentResult(
+        intent="Confirmation", confidence=0.9, response_text="✅ ¡Perfecto! Continuemos."
+    )
+
+    recommendation_repo = AsyncMock()
+    recommendation_repo.get_last_by_user.return_value = None
+
+    product_repo = AsyncMock()
+    messaging = AsyncMock()
+
+    uc = build_use_case(
+        message_repo=message_repo,
+        user_repo=user_repo,
+        messaging=messaging,
+        intent_resolver=intent_resolver,
+        product_repo=product_repo,
+        recommendation_repo=recommendation_repo,
+    )
+
+    await uc.handle(make_incoming(text="sí"))
+
+    messaging.send_message.assert_awaited_once()
+    sent_text = messaging.send_message.call_args[0][1]
+    assert "¡Perfecto! Continuemos." in sent_text
+    product_repo.search_semantic.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_confirmation_with_already_consumed_offer_sends_response_text():
+    """Una recomendación que ya tiene productos no es una oferta pendiente: no se re-busca sola."""
+    message_repo = AsyncMock()
+    message_repo.get_by_external_message_id.return_value = None
+    message_repo.create.return_value = make_saved_message("sí")
+    message_repo.get_last_messages.return_value = []
+
+    user_repo = AsyncMock()
+    user_repo.get_by_external_id.return_value = make_user()
+
+    intent_resolver = AsyncMock()
+    intent_resolver.resolve.return_value = intent_models.IntentResult(
+        intent="Confirmation", confidence=0.9, response_text="✅ ¡Perfecto!"
+    )
+
+    recommendation_repo = AsyncMock()
+    recommendation_repo.get_last_by_user.return_value = _pending_advice_offer(product_ids=[str(uuid.uuid4())])
+
+    product_repo = AsyncMock()
+    messaging = AsyncMock()
+
+    uc = build_use_case(
+        message_repo=message_repo,
+        user_repo=user_repo,
+        messaging=messaging,
+        intent_resolver=intent_resolver,
+        product_repo=product_repo,
+        recommendation_repo=recommendation_repo,
+    )
+
+    await uc.handle(make_incoming(text="sí"))
+
+    messaging.send_message.assert_awaited_once()
+    product_repo.search_semantic.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_confirmation_with_stale_offer_sends_response_text():
+    """Una oferta de hace más de una hora ya no cuenta como pendiente."""
+    message_repo = AsyncMock()
+    message_repo.get_by_external_message_id.return_value = None
+    message_repo.create.return_value = make_saved_message("sí")
+    message_repo.get_last_messages.return_value = []
+
+    user_repo = AsyncMock()
+    user_repo.get_by_external_id.return_value = make_user()
+
+    intent_resolver = AsyncMock()
+    intent_resolver.resolve.return_value = intent_models.IntentResult(
+        intent="Confirmation", confidence=0.9, response_text="✅ ¡Perfecto!"
+    )
+
+    recommendation_repo = AsyncMock()
+    recommendation_repo.get_last_by_user.return_value = _pending_advice_offer(age=timedelta(hours=2))
+
+    product_repo = AsyncMock()
+    messaging = AsyncMock()
+
+    uc = build_use_case(
+        message_repo=message_repo,
+        user_repo=user_repo,
+        messaging=messaging,
+        intent_resolver=intent_resolver,
+        product_repo=product_repo,
+        recommendation_repo=recommendation_repo,
+    )
+
+    await uc.handle(make_incoming(text="sí"))
+
+    messaging.send_message.assert_awaited_once()
+    product_repo.search_semantic.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_pillar_advice_message_persists_a_pending_offer_for_confirmation():
+    """El turno de consejo deja una marca vacía para que un 'sí' posterior sepa qué buscar."""
+    message_repo = AsyncMock()
+    message_repo.get_by_external_message_id.return_value = None
+    message_repo.create.return_value = make_saved_message("no puedo dormir")
+    message_repo.get_last_messages.return_value = []
+
+    user_repo = AsyncMock()
+    user_repo.get_by_external_id.return_value = make_user()
+
+    intent_resolver = AsyncMock()
+    intent_resolver.resolve.return_value = intent_models.IntentResult(
+        intent="Sleep and rest", confidence=0.95, response_text="Duerme 8 horas."
+    )
+
+    recommendation_repo = AsyncMock()
+    recommendation_repo.get_last_by_user.return_value = None
+
+    uc = build_use_case(
+        message_repo=message_repo,
+        user_repo=user_repo,
+        intent_resolver=intent_resolver,
+        recommendation_repo=recommendation_repo,
+    )
+
+    await uc.handle(make_incoming(text="no puedo dormir"))
+
+    recommendation_repo.create.assert_awaited_once()
+    kwargs = recommendation_repo.create.call_args.kwargs
+    assert kwargs["intent"] == "Sleep and rest"
+    assert kwargs["query"] == "no puedo dormir"
+    assert kwargs["product_ids"] == []

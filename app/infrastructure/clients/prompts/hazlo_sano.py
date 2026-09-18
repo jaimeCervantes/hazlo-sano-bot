@@ -53,6 +53,7 @@ class HazloSanoPromptProvider(PromptProvider):
         **Intents:**
         `Find product or service`,`Sleep and rest`, `Natural and nutritious food`, `Conscious movement and exercise`, `Emotional and psychological health`, `Health`, `Human`, `Greeting`, `Confirmation`, `Negation`.
         IMPORTANT: **Find product or service:** This intent is used when the user wants to find a product or service. You don't sell anything. You just recommend products in case the user is interested in them.
+        IMPORTANT: Use `Find product or service` whenever the user names or asks for a specific product, item or service they want (e.g. "quiero miel", "tienes algo con proteína", "necesito jabón natural") — even when that product belongs to one of the 4 pillars. Reserve the pillar intents for when the user asks for advice, guidance, or a habit/practice, not a specific item.
 
 
         **Upselling:** Only suggest products, services or community groups if it naturally fits the health context. Do not force sales.

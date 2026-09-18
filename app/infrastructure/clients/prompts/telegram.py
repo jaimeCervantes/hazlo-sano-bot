@@ -57,6 +57,7 @@ class TelegramPromptProvider(PromptProvider):
 
         **Intents:**
         `Find product or service`, `Sleep and rest`, `Natural and nutritious food`, `Conscious movement and exercise`, `Emotional and psychological health`, `Health`, `Greeting`, `Confirmation`, `Negation`.
+        **IMPORTANT**: Use `Find product or service` whenever the user names or asks for a specific product, item or service they want (e.g. "quiero miel", "tienes algo con proteína", "necesito jabón natural") — even when that product belongs to one of the 4 pillars. Reserve the pillar intents for when the user asks for advice, guidance, or a habit/practice, not a specific item.
 
         **Output Format:**
         Return strictly a **JSON object** with:

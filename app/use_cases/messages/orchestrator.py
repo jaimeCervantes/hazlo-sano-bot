@@ -1,16 +1,36 @@
 import logging
+from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from app.core.config import get_settings
 from app.domain.models import message as message_models
 from app.domain.models import user as user_models
 from app.domain.ports import repositories, services
 
-from .practices import PracticeAdvisor
+from .practices import PracticeAdvisor, compose_advice_message
 from .response import MessageResponder
 from .search import ProductSearcher
 from .session import SessionResolver
 
 logger = logging.getLogger(__name__)
+
+# El intent que sí pide un producto/artículo concreto, no un consejo.
+_PRODUCT_INTENT = "Find product or service"
+
+# Los cuatro pilares: piden consejo, no catálogo.
+_PILLAR_INTENTS = [
+    "Sleep and rest",
+    "Natural and nutritious food",
+    "Conscious movement and exercise",
+    "Emotional and psychological health",
+]
+
+# El «sí» a la pregunta de cierre del consejo.
+_CONFIRMATION_INTENT = "Confirmation"
+
+# Cuánto vive una oferta de consejo pendiente. Misma ventana que ya usa la sesión de "más
+# opciones": pasado ese tiempo, un "sí" suelto ya no se puede atribuir con confianza a ese consejo.
+_PENDING_OFFER_WINDOW = timedelta(hours=1)
 
 
 class MessageUseCases:
@@ -95,37 +115,20 @@ class MessageUseCases:
                 response_text,
             ) = await self.session_resolver.resolve(msg=msg, user=user, settings=settings)
 
-            if not is_more_request:
-                await self.responder.send_message(msg, user, response_text)
+            product_related_intents = [_PRODUCT_INTENT, *_PILLAR_INTENTS]
 
-            product_related_intents = [
-                "Find product or service",
-                "Sleep and rest",
-                "Natural and nutritious food",
-                "Conscious movement and exercise",
-                "Emotional and psychological health",
-            ]
-
-            if (
+            is_relevant = bool(
                 intent_result
                 and (intent_result.intent in product_related_intents or is_more_request)
                 and intent_result.confidence > 0.5
-            ):
-                # 5.5 Practice first, catalogue second.
-                #
-                # Sus intenciones SON los cuatro pilares y 69 de sus 92 sesiones pidieron uno; en las
-                # 69 lo único que sabía hacer era buscar algo que vender. Ahora primero se ofrece qué
-                # hacer —con su ancla y el estudio que lo sostiene— y después lo que hay cerca para
-                # hacerlo. Es la composición que el sitio ya hace en la sección local de cada pilar.
-                #
-                # No se ofrece al pedir «más opciones»: ahí la persona está paginando el catálogo y
-                # repetirle el consejo sería ruido.
-                if self.practice_advisor and not is_more_request:
-                    practice = await self.practice_advisor.advise(query=msg.text, intent_name=intent_result.intent)
-                    if practice:
-                        await self.responder.send_practice(msg, user, practice)
+            )
 
-                # 6. Semantic Search
+            seeks_product = is_more_request or (is_relevant and intent_result.intent == _PRODUCT_INTENT)
+
+            if seeks_product:
+                # Pide un producto/artículo concreto (o está paginando el catálogo): responde solo
+                # con productos, sin consejo ni práctica de por medio. Anteponer eso a quien ya sabe
+                # qué quiere es ruido, no ayuda.
                 recommended_products, current_session = await self.searcher.search_and_update_session(
                     query=msg.text,
                     intent_name=intent_result.intent,
@@ -136,11 +139,56 @@ class MessageUseCases:
                     is_more_request=is_more_request,
                 )
 
-                # 7. Response Sending
                 if len(recommended_products) > 0:
                     await self.responder.send_products(msg, user, recommended_products, settings)
                 else:
                     await self.responder.send_fallback_no_products(msg, is_more_request)
+
+            elif is_relevant:
+                # Pide consejo de un pilar. Sus intenciones SON los cuatro pilares y 69 de sus 92
+                # sesiones pidieron uno; en las 69 lo único que sabía hacer era buscar algo que
+                # vender. Ahora el consejo y el estudio que lo sostiene van en un solo mensaje, y el
+                # catálogo queda pendiente de que la persona diga que sí lo quiere — no se le impone
+                # en el mismo turno.
+                practice = None
+                if self.practice_advisor:
+                    practice = await self.practice_advisor.advise(query=msg.text, intent_name=intent_result.intent)
+
+                await self.responder.send_message(msg, user, compose_advice_message(response_text, practice))
+
+                # Deja una marca de "consejo ofrecido, catálogo pendiente" para que, si la persona
+                # contesta que sí, no tenga que repetir lo que ya escribió.
+                await self.searcher.recommendation_repo.create(
+                    user_id=user.id,
+                    intent=intent_result.intent,
+                    query=msg.text,
+                    message_id=None,
+                    product_ids=[],
+                )
+
+            elif intent_result and intent_result.intent == _CONFIRMATION_INTENT:
+                pending_offer = await self._pending_advice_offer(user.id)
+
+                if pending_offer:
+                    recommended_products, current_session = await self.searcher.search_and_update_session(
+                        query=pending_offer.query,
+                        intent_name=pending_offer.intent,
+                        user=user,
+                        settings=settings,
+                        exclude_ids=[],
+                        current_session=pending_offer,
+                        is_more_request=False,
+                    )
+
+                    if len(recommended_products) > 0:
+                        await self.responder.send_products(msg, user, recommended_products, settings)
+                    else:
+                        await self.responder.send_fallback_no_products(msg, is_more_request=False)
+                else:
+                    await self.responder.send_message(msg, user, response_text)
+
+            else:
+                await self.responder.send_message(msg, user, response_text)
 
         except Exception as e:
             logger.error("Error handling message: %s", e)
@@ -153,6 +201,26 @@ class MessageUseCases:
         finally:
             # 8. Stop typing indicator
             await self.responder.stop_typing(msg)
+
+    async def _pending_advice_offer(self, user_id: str) -> Any | None:
+        """La última oferta de consejo sin catálogo todavía, si sigue vigente.
+
+        "Vigente" es: la última recomendación del usuario fue de un pilar (no de un producto ya
+        buscado), no lleva productos todavía, y no pasó la ventana de reutilización de sesión. Fuera
+        de esa ventana, un "sí" suelto ya no se puede atribuir con confianza a ese consejo.
+        """
+        last_rec = await self.searcher.recommendation_repo.get_last_by_user(user_id)
+        if not last_rec or last_rec.intent not in _PILLAR_INTENTS or getattr(last_rec, "product_ids", None):
+            return None
+
+        created_at = getattr(last_rec, "created_at", None)
+        if isinstance(created_at, datetime):
+            if created_at.tzinfo is None:
+                created_at = created_at.replace(tzinfo=UTC)
+            if (datetime.now(UTC) - created_at) >= _PENDING_OFFER_WINDOW:
+                return None
+
+        return last_rec
 
     async def handle_inline_query(self, msg: message_models.IncomingMessage) -> None:
         """Handles an inline query request from Telegram."""

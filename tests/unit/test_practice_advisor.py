@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from app.domain.models.practice import Practice, Study
-from app.use_cases.messages.practices import PracticeAdvisor, format_practice
+from app.use_cases.messages.practices import PracticeAdvisor, compose_advice_message, format_practice
 
 
 def _practice(**overrides) -> Practice:
@@ -134,3 +134,27 @@ class TestFormatoDelMensaje:
         texto = format_practice(_practice(studies=[]))
 
         assert "En qué se apoya" not in texto
+
+
+class TestComposeAdviceMessage:
+    """docs/features/product-vs-advice-intent.md: consejo y estudio en un solo mensaje."""
+
+    def test_combina_el_consejo_y_la_practica_en_un_solo_mensaje(self):
+        texto = compose_advice_message("Duerme 8 horas.", _practice())
+
+        assert "Duerme 8 horas." in texto
+        assert "La descarga mental" in texto
+        assert "bedtime writing" in texto
+
+    def test_termina_preguntando_por_productos_o_servicios_cercanos(self):
+        texto = compose_advice_message("Duerme 8 horas.", _practice())
+
+        assert "productos o servicios cerca" in texto.lower()
+        assert texto.index("La descarga mental") < texto.lower().index("productos o servicios cerca")
+
+    def test_sin_practica_degrada_al_consejo_solo_con_la_misma_pregunta(self):
+        texto = compose_advice_message("Duerme 8 horas.", None)
+
+        assert "Duerme 8 horas." in texto
+        assert "productos o servicios cerca" in texto.lower()
+        assert "descarga mental" not in texto.lower()

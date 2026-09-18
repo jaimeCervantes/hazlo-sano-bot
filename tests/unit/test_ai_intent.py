@@ -95,14 +95,15 @@ async def test_message_use_case_add_item_intent():
 
     mock_intent_resolver.resolve.assert_awaited()
 
-    # Should send the main AI text reply
-    mock_messaging.send_message.assert_awaited_with("123", "AI suggested response")
+    # docs/features/product-vs-advice-intent.md: un pedido de producto responde SOLO con
+    # productos, sin anteponer el texto de consejo del LLM.
+    mock_messaging.send_message.assert_not_awaited()
 
-    # Should send the product message since intent is 'Order food' and product is found
+    # Should send the product message since intent is 'Find product or service' and product is found
     mock_messaging.send_product_message.assert_awaited_with("123", product)
 
-    # Verify that messages were created: 1 incoming, 1 outgoing AI response, 1 outgoing product message
-    assert mock_message_repo.create.call_count == 3
+    # Verify that messages were created: 1 incoming, 1 outgoing product message
+    assert mock_message_repo.create.call_count == 2
 
 
 @pytest.mark.asyncio
