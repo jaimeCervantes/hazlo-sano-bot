@@ -186,6 +186,34 @@ bot.
 - La ventana de 1 hora es la misma que ya usaba el código para "más opciones"; no se validó con
   datos reales si es el valor correcto para este caso de uso (podría ser demasiado larga o corta).
 
+## Hallazgo separado — el fallback "no encontré productos" no se persistía (2026-09-18)
+
+**Tampoco es parte de esta feature**, pero se descubrió validando el flujo real en el bot
+desplegado (el usuario probó "Miel"/"Huevo?" en Telegram) y se documenta/corrige aquí.
+
+**Cómo se descubrió:** se revisó `messages` y `ai_training_logs` (solo lectura) para el
+intercambio real "Huevo?" → consejo combinado (correcto, tal como diseña el slice 1) → "Si" →
+`Confirmation`. El flujo de slice 2 buscó productos para "huevo" y no encontró ninguno dentro del
+umbral (`0.35`); el más cercano, "Omelet con ensalada", quedó en distancia `0.389` — confirmado
+recalculando el embedding real contra la base. Es una limitación de catálogo/umbral, no un bug.
+
+Pero la respuesta de fallback ("No encontré productos...") **no aparecía en `messages`** aunque sí
+le había llegado al usuario por Telegram. Causa: `MessageResponder.send_fallback_no_products`
+(preexistente, no tocado por los slices 1/2) llamaba a `messaging_service.send_message(...)`
+directo, sin pasar por `self.send_message(...)` — el único método que también persiste en
+`message_repo`. Todas las demás respuestas (`send_message`, `send_practice`, `send_products`) sí
+persisten.
+
+**Fix:** `send_fallback_no_products` ahora recibe `user` y delega en `self.send_message(...)`.
+Se actualizaron los dos call sites en `orchestrator.py` (rama de producto sin resultados, rama de
+`Confirmation` sin resultados) para pasar `user`.
+
+**Comandos y resultados:** `uv run pytest -q` → 154 passed. `ruff check`/`format --check` limpios.
+
+**Áreas tocadas:** `app/use_cases/messages/response.py`, `app/use_cases/messages/orchestrator.py`,
+`tests/unit/test_message_use_cases.py` (nueva aserción de persistencia en el test de fallback sin
+coincidencias).
+
 ## Recap
 
 Slices 1 y 2 completos y en verde: los pedidos de producto van solo con productos; los pedidos de

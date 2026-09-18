@@ -142,7 +142,7 @@ class MessageUseCases:
                 if len(recommended_products) > 0:
                     await self.responder.send_products(msg, user, recommended_products, settings)
                 else:
-                    await self.responder.send_fallback_no_products(msg, is_more_request)
+                    await self.responder.send_fallback_no_products(msg, user, is_more_request)
 
             elif is_relevant:
                 # Pide consejo de un pilar. Sus intenciones SON los cuatro pilares y 69 de sus 92
@@ -183,7 +183,7 @@ class MessageUseCases:
                     if len(recommended_products) > 0:
                         await self.responder.send_products(msg, user, recommended_products, settings)
                     else:
-                        await self.responder.send_fallback_no_products(msg, is_more_request=False)
+                        await self.responder.send_fallback_no_products(msg, user, is_more_request=False)
                 else:
                     await self.responder.send_message(msg, user, response_text)
 

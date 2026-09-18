@@ -77,17 +77,22 @@ class MessageResponder:
                     options=[{"title": "🔍 Ver más opciones", "id": "more_recommendations"}],
                 )
 
-    async def send_fallback_no_products(self, msg: message_models.IncomingMessage, is_more_request: bool) -> None:
+    async def send_fallback_no_products(
+        self, msg: message_models.IncomingMessage, user: Any, is_more_request: bool
+    ) -> None:
+        """Manda el fallback y lo deja registrado, igual que cualquier otra respuesta.
+
+        Antes llamaba a `messaging_service` directo, sin pasar por `send_message`: el mensaje le
+        llegaba a la persona pero nunca quedaba en `message_repo`, así que el historial de la
+        conversación tenía un hueco justo donde más importa saber qué se le contestó.
+        """
         logger.info("No relevant products found.")
         if is_more_request:
-            await self.messaging_service.send_message(
-                msg.sender_id, "Ya no encontré más productos similares por ahora. ¿Buscas algo diferente?"
-            )
+            text = "Ya no encontré más productos similares por ahora. ¿Buscas algo diferente?"
         else:
-            await self.messaging_service.send_message(
-                msg.sender_id,
-                "No encontré productos o servicios cercanos que coincidan con lo que necesitas.",
-            )
+            text = "No encontré productos o servicios cercanos que coincidan con lo que necesitas."
+
+        await self.send_message(msg, user, text)
 
     async def start_typing(self, msg: message_models.IncomingMessage) -> None:
         await self.messaging_service.start_typing_indicator(msg.sender_id, msg.external_message_id)

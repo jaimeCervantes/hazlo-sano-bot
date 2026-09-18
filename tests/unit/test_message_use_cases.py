@@ -472,6 +472,14 @@ async def test_product_intent_without_matches_sends_fallback_without_advice():
     assert "Aquí tienes opciones." not in sent_text
     assert "no encontré" in sent_text.lower()
 
+    # El fallback se envía por Telegram/WhatsApp, pero también debe quedar en el historial —
+    # antes se mandaba sin pasar por message_repo y el hueco solo se veía comparando contra la
+    # base en producción.
+    assert message_repo.create.await_count == 2
+    outgoing_call = message_repo.create.await_args_list[1][0][0]
+    assert outgoing_call.direction == MessageDirection.OUTGOING
+    assert "no encontré" in outgoing_call.content.lower()
+
 
 @pytest.mark.asyncio
 async def test_pillar_intent_combines_advice_and_practice_in_one_message_and_skips_search():
