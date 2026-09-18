@@ -123,7 +123,14 @@ class MessageUseCases:
                 and intent_result.confidence > 0.5
             )
 
-            seeks_product = is_more_request or (is_relevant and intent_result.intent == _PRODUCT_INTENT)
+            # `intent_result.seeks_product` es la señal explícita del LLM de que el mensaje pide
+            # un producto concreto, independiente del pilar que le haya tocado — «quiero algo con
+            # huevos» sigue siendo del pilar de alimentación, pero pide catálogo, no consejo. El
+            # intent solo no bastaba: mensajes casi idénticos a los que sí acertaban con
+            # `Find product or service` caían del lado del pilar.
+            seeks_product = is_more_request or (
+                is_relevant and (intent_result.intent == _PRODUCT_INTENT or intent_result.seeks_product)
+            )
 
             if seeks_product:
                 # Pide un producto/artículo concreto (o está paginando el catálogo): responde solo
@@ -155,6 +162,7 @@ class MessageUseCases:
                     practice = await self.practice_advisor.advise(query=msg.text, intent_name=intent_result.intent)
 
                 await self.responder.send_message(msg, user, compose_advice_message(response_text, practice))
+                await self.responder.send_advice_confirmation_button(msg)
 
                 # Deja una marca de "consejo ofrecido, catálogo pendiente" para que, si la persona
                 # contesta que sí, no tenga que repetir lo que ya escribió.
@@ -185,7 +193,13 @@ class MessageUseCases:
                     else:
                         await self.responder.send_fallback_no_products(msg, user, is_more_request=False)
                 else:
-                    await self.responder.send_message(msg, user, response_text)
+                    # El botón se resuelve sin LLM (ver session.py), así que aquí no siempre hay
+                    # un response_text real que reenviar.
+                    await self.responder.send_message(
+                        msg,
+                        user,
+                        response_text or "No tengo un consejo pendiente para buscarte algo — cuéntame qué necesitas.",
+                    )
 
             else:
                 await self.responder.send_message(msg, user, response_text)

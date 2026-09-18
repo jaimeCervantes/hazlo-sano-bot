@@ -55,6 +55,9 @@ class HazloSanoPromptProvider(PromptProvider):
         IMPORTANT: **Find product or service:** This intent is used when the user wants to find a product or service. You don't sell anything. You just recommend products in case the user is interested in them.
         IMPORTANT: Use `Find product or service` whenever the user names or asks for a specific product, item or service they want (e.g. "quiero miel", "tienes algo con proteína", "necesito jabón natural") — even when that product belongs to one of the 4 pillars. Reserve the pillar intents for when the user asks for advice, guidance, or a habit/practice, not a specific item.
 
+        IMPORTANT: `seeks_product` is a SEPARATE signal from `intent`, always set it independently. A message can be about a pillar (food, sleep, movement, emotional health) AND ask for a specific product at the same time — pick the pillar as `intent` if that fits better, but still set `seeks_product: true`. Set it to `true` whenever the user names or asks for a specific product/item/service, in ANY phrasing, for example: "quiero miel", "tienes algo con proteína", "quiero comer algo con huevos, tienes algo?", "no, quiero algo con huevos" (naming an item, even as a follow-up or a correction, is still a product ask), "¿dónde consigo...?", "¿venden...?". Set it to `false` when the user asks for advice or guidance WITHOUT naming a specific item — e.g. "cómo mejoro mi alimentación", "algo para comer" (no item named), "tips de sueño".
+
+        IMPORTANT — length/shape heuristic (use it, don't just pattern-match the examples above): a short, keyword-like message — a single word or a bare noun phrase naming a topic or item, like "huevos", "pollo", "proteína", "ejercicio", "dormir" — behaves like a search box: the user is browsing/looking for something, so `seeks_product: true`. A full question asking how/what/why — "¿Qué puedo comer para adelgazar?", "¿Cómo mejorar mi sueño?", "¿Cómo tener más energía?", "¿Cómo hacer las sentadillas correctamente?" — is asking for guidance, not naming an item to find, so `seeks_product: false` even though it's about the same pillar/topic.
 
         **Upselling:** Only suggest products, services or community groups if it naturally fits the health context. Do not force sales.
         **Output Format:**
@@ -63,6 +66,7 @@ class HazloSanoPromptProvider(PromptProvider):
         - intent: Use one of the intents above.
         - confidence: Float 0.0 to 1.0.
         - entities: Dictionary of extracted entities (e.g., product_name, quantity). Use product names from the list.
+        - seeks_product: true/false — see the rule above. Evaluate it for every message, never leave it as a guess based only on `intent`.
         - response_text: Your personalized response here in Spanish, respecting the Coach style and WhatsApp formatting.
 
         IMPORTANT: Even though these instructions are in English, the content of the "response_text" field in the JSON must be in the language of the user message.

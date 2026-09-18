@@ -24,13 +24,20 @@ from app.use_cases.messages import MessageUseCases
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 
-def make_incoming(text="Hola", external_id="msg-001", sender_id="52155500001"):
+def make_incoming(
+    text="Hola",
+    external_id="msg-001",
+    sender_id="52155500001",
+    channel=MessageChannel.WHATSAPP,
+    callback_data=None,
+):
     return IncomingMessage(
-        channel=MessageChannel.WHATSAPP,
+        channel=channel,
         sender_id=sender_id,
         sender_name="Test User",
         text=text,
         external_message_id=external_id,
+        callback_data=callback_data,
     )
 
 
@@ -835,3 +842,203 @@ async def test_pillar_advice_message_persists_a_pending_offer_for_confirmation()
     assert kwargs["intent"] == "Sleep and rest"
     assert kwargs["query"] == "no puedo dormir"
     assert kwargs["product_ids"] == []
+
+
+# ── seeks_product: señal aparte del intent (2026-09-18) ──────────────────────
+
+
+@pytest.mark.asyncio
+async def test_seeks_product_true_on_a_pillar_intent_still_skips_advice():
+    """«Quiero comer algo con huevos» cae en el pilar de alimentación, pero pide catálogo."""
+    message_repo = AsyncMock()
+    message_repo.get_by_external_message_id.return_value = None
+    message_repo.create.return_value = make_saved_message("Quiero comer algo con huevos, tienes algo?")
+    message_repo.get_last_messages.return_value = []
+
+    user_repo = AsyncMock()
+    user_repo.get_by_external_id.return_value = make_user()
+
+    intent_resolver = AsyncMock()
+    intent_resolver.resolve.return_value = intent_models.IntentResult(
+        intent="Natural and nutritious food",
+        confidence=0.98,
+        seeks_product=True,
+        response_text="¡Claro! Buscando huevo cerca de ti.",
+    )
+
+    fake_product = MagicMock(id=uuid.uuid4(), name="Omelet con ensalada")
+    product_repo = AsyncMock()
+    product_repo.search_semantic.return_value = [fake_product]
+
+    embedding_service = AsyncMock()
+    embedding_service.generate_embedding.return_value = [0.1] * 768
+
+    practice_repo = AsyncMock()
+    messaging = AsyncMock()
+
+    uc = build_use_case(
+        message_repo=message_repo,
+        user_repo=user_repo,
+        messaging=messaging,
+        intent_resolver=intent_resolver,
+        product_repo=product_repo,
+        embedding_service=embedding_service,
+        practice_repo=practice_repo,
+    )
+
+    await uc.handle(make_incoming(text="Quiero comer algo con huevos, tienes algo?"))
+
+    messaging.send_product_message.assert_awaited_once_with("52155500001", fake_product)
+    messaging.send_message.assert_not_awaited()
+    practice_repo.pillar_for_intent.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_seeks_product_false_on_a_pillar_intent_still_gives_advice():
+    """Sin la señal, un pilar sin item nombrado sigue yendo por consejo (comportamiento previo)."""
+    message_repo = AsyncMock()
+    message_repo.get_by_external_message_id.return_value = None
+    message_repo.create.return_value = make_saved_message("algo para comer")
+    message_repo.get_last_messages.return_value = []
+
+    user_repo = AsyncMock()
+    user_repo.get_by_external_id.return_value = make_user()
+
+    intent_resolver = AsyncMock()
+    intent_resolver.resolve.return_value = intent_models.IntentResult(
+        intent="Natural and nutritious food",
+        confidence=0.98,
+        seeks_product=False,
+        response_text="Busca alimentos reales, sin etiquetas complicadas.",
+    )
+
+    product_repo = AsyncMock()
+    messaging = AsyncMock()
+
+    uc = build_use_case(
+        message_repo=message_repo,
+        user_repo=user_repo,
+        messaging=messaging,
+        intent_resolver=intent_resolver,
+        product_repo=product_repo,
+    )
+
+    await uc.handle(make_incoming(text="algo para comer"))
+
+    messaging.send_message.assert_awaited_once()
+    sent_text = messaging.send_message.call_args[0][1]
+    assert "Busca alimentos reales" in sent_text
+    messaging.send_product_message.assert_not_awaited()
+
+
+# ── Botón de confirmación en Telegram (2026-09-18) ────────────────────────────
+
+
+@pytest.mark.asyncio
+async def test_advice_message_sends_confirmation_button_only_on_telegram():
+    message_repo = AsyncMock()
+    message_repo.get_by_external_message_id.return_value = None
+    message_repo.create.return_value = make_saved_message("no puedo dormir")
+    message_repo.get_last_messages.return_value = []
+
+    user_repo = AsyncMock()
+    user_repo.get_by_external_id.return_value = make_user()
+
+    intent_resolver = AsyncMock()
+    intent_resolver.resolve.return_value = intent_models.IntentResult(
+        intent="Sleep and rest", confidence=0.95, response_text="Duerme 8 horas."
+    )
+
+    recommendation_repo = AsyncMock()
+    recommendation_repo.get_last_by_user.return_value = None
+    messaging = AsyncMock()
+
+    uc = build_use_case(
+        message_repo=message_repo,
+        user_repo=user_repo,
+        messaging=messaging,
+        intent_resolver=intent_resolver,
+        recommendation_repo=recommendation_repo,
+    )
+
+    await uc.handle(make_incoming(text="no puedo dormir", channel=MessageChannel.TELEGRAM))
+
+    messaging.send_options_message.assert_awaited_once()
+    call_args = messaging.send_options_message.call_args
+    assert call_args.kwargs["options"] == [{"title": "✅ Sí, buscar", "id": "confirm_advice_search"}]
+
+
+@pytest.mark.asyncio
+async def test_advice_message_skips_confirmation_button_on_whatsapp():
+    message_repo = AsyncMock()
+    message_repo.get_by_external_message_id.return_value = None
+    message_repo.create.return_value = make_saved_message("no puedo dormir")
+    message_repo.get_last_messages.return_value = []
+
+    user_repo = AsyncMock()
+    user_repo.get_by_external_id.return_value = make_user()
+
+    intent_resolver = AsyncMock()
+    intent_resolver.resolve.return_value = intent_models.IntentResult(
+        intent="Sleep and rest", confidence=0.95, response_text="Duerme 8 horas."
+    )
+
+    recommendation_repo = AsyncMock()
+    recommendation_repo.get_last_by_user.return_value = None
+    messaging = AsyncMock()
+
+    uc = build_use_case(
+        message_repo=message_repo,
+        user_repo=user_repo,
+        messaging=messaging,
+        intent_resolver=intent_resolver,
+        recommendation_repo=recommendation_repo,
+    )
+
+    await uc.handle(make_incoming(text="no puedo dormir", channel=MessageChannel.WHATSAPP))
+
+    messaging.send_options_message.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_confirm_button_bypasses_llm_and_searches_pending_offer():
+    """El botón resuelve el intent sin llamar a Gemini, igual que el de 'más opciones'."""
+    message_repo = AsyncMock()
+    message_repo.get_by_external_message_id.return_value = None
+    message_repo.create.return_value = make_saved_message("[Botón pulsado]")
+    message_repo.get_last_messages.return_value = []
+
+    user_repo = AsyncMock()
+    user_repo.get_by_external_id.return_value = make_user()
+
+    intent_resolver = AsyncMock()
+
+    pending_offer = _pending_advice_offer(intent="Sleep and rest", query="no puedo dormir")
+    recommendation_repo = AsyncMock()
+    recommendation_repo.get_last_by_user.return_value = pending_offer
+
+    fake_product = MagicMock(id=uuid.uuid4(), name="Té de manzanilla")
+    product_repo = AsyncMock()
+    product_repo.search_semantic.return_value = [fake_product]
+
+    embedding_service = AsyncMock()
+    embedding_service.generate_embedding.return_value = [0.1] * 768
+
+    messaging = AsyncMock()
+
+    uc = build_use_case(
+        message_repo=message_repo,
+        user_repo=user_repo,
+        messaging=messaging,
+        intent_resolver=intent_resolver,
+        product_repo=product_repo,
+        embedding_service=embedding_service,
+        recommendation_repo=recommendation_repo,
+    )
+
+    await uc.handle(
+        make_incoming(text="[Botón pulsado]", channel=MessageChannel.TELEGRAM, callback_data="confirm_advice_search")
+    )
+
+    intent_resolver.resolve.assert_not_awaited()
+    messaging.send_product_message.assert_awaited_once_with("52155500001", fake_product)

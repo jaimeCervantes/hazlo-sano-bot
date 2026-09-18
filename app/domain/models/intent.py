@@ -8,3 +8,4 @@ class IntentResult(BaseModel):
     confidence: float
     entities: dict[str, Any] = {}
     response_text: str | None = None
+    seeks_product: bool = False

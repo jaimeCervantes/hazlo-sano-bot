@@ -1,5 +1,57 @@
 # Bitácora — Separar consejo de búsqueda de producto por intención
 
+## Slice 3 — 2026-09-18: `seeks_product` explícito + botón de confirmación en Telegram
+
+**Objetivo:** dos problemas reales encontrados probando el bot desplegado (ver hallazgos de
+2026-09-18 abajo, en la sección del fallback):
+
+1. Mensajes de producto muy parecidos a los que sí acertaban ("no tienes nada con huevo?" →
+   `Find product or service`, 1.0) seguían cayendo del lado del pilar ("Quiero comer algo con
+   huevos, tienes algo?" → `Natural and nutritious food`, 0.98/0.99) — confirmado con datos reales
+   de `ai_training_logs`. El ajuste de prompt del slice 1 (reforzar cuándo usar
+   `Find product or service`) no bastó: un solo campo `intent` no puede representar dos preguntas
+   distintas a la vez («de qué pilar habla» y «quiere comprar o quiere consejo»).
+2. El usuario pidió de vuelta el botón "Sí" en Telegram para la pregunta de cierre (antes solo
+   se podía contestar escribiendo "sí").
+
+**Decisiones y razonamiento:**
+
+- **`seeks_product: bool` como señal aparte del `intent`.** En vez de seguir puliendo cuándo el
+  LLM elige `Find product or service` vs. un pilar, se le pide que conteste las dos preguntas por
+  separado: `intent` sigue siendo el pilar/categoría (para elegir la práctica), y `seeks_product`
+  dice si además pide un artículo concreto. `orchestrator.py` ahora entra a la rama de producto si
+  `intent == Find product or service` **o** `seeks_product` es verdadero — el pilar deja de decidir
+  por sí solo. `IntentResult.seeks_product` tiene default `False` para no romper `StubIntentResolver`
+  ni tests existentes que no lo pasan.
+- **Heurística de longitud/forma, agregada a pedido del usuario.** Un mensaje corto tipo
+  buscador ("huevos", "pollo", "proteína", "ejercicio", "dormir") señala que quiere encontrar algo;
+  una pregunta completa de cómo/qué ("¿Cómo mejorar mi sueño?", "¿Qué puedo comer para adelgazar?")
+  señala que quiere guía, aunque hable del mismo pilar. Se agregó a los dos prompts como regla
+  explícita, no solo como ejemplos sueltos — es más generalizable que enumerar frases.
+- **Botón de confirmación (`confirm_advice_search`), solo Telegram.** Sigue el mismo patrón que ya
+  usa el botón de "más opciones": `session.py` resuelve el intent a `Confirmation` **sin llamar al
+  LLM** cuando `callback_data == "confirm_advice_search"` (ahorra una llamada y es determinista,
+  igual que "más opciones"). `MessageResponder.send_advice_confirmation_button` lo manda justo
+  después del mensaje de consejo, condicionado a `channel == TELEGRAM` — mismo criterio que ya usa
+  el botón de más opciones para no ofrecerlo en WhatsApp. La rama de `Confirmation` sin oferta
+  pendiente ahora usa un texto de respaldo (`response_text or "No tengo un consejo pendiente..."`)
+  porque, al venir del botón, `response_text` puede venir vacío.
+
+**Áreas tocadas:** `app/domain/models/intent.py` (campo nuevo), `app/infrastructure/clients/gemini.py`
+(parseo), `app/infrastructure/clients/prompts/{telegram,hazlo_sano}.py` (instrucciones),
+`app/use_cases/messages/{orchestrator,response,session}.py`, tests en `tests/test_ai_logging.py` y
+`tests/unit/test_message_use_cases.py`.
+
+**Comandos y resultados:** `uv run pytest -q` → 161 passed (incluye recapturar el golden de nuevo:
+el usuario editó el título del Omelet para incluir "Huevos", lo que cambió su embedding y volvió a
+desfasar `tests/golden/search_golden.json` — mismo mecanismo ya documentado, no es un bug nuevo).
+`ruff check`/`format --check` limpios.
+
+**Pendiente / riesgos no verificados:** igual que el ajuste de prompt del slice 1, `seeks_product`
+no tiene cobertura automatizada de qué tan bien lo sigue el LLM en producción — solo se puede
+validar observando `ai_training_logs`. La heurística de longitud es una instrucción, no una regla
+determinista; un mensaje ambiguo de longitud media puede seguir fallando.
+
 ## Slice 1 — 2026-09-17
 
 **Objetivo:** que el bot no antepusiera consejo+estudio (en dos mensajes) a un pedido claro de

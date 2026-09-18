@@ -41,6 +41,12 @@ class SessionResolver:
         intent_result = None
         response_text = None
 
+        # El botón de confirmación que sigue al consejo de un pilar. Se resuelve sin llamar al
+        # LLM, igual que "más opciones": la persona ya dijo que sí apretando el botón, no hace
+        # falta pedirle a Gemini que lo reinterprete.
+        if msg.callback_data == "confirm_advice_search":
+            intent_result = intent_models.IntentResult(intent="Confirmation", confidence=1.0, response_text="")
+
         if is_button_more:
             last_rec = await self.recommendation_repo.get_last_by_user(user.id)
             if last_rec:

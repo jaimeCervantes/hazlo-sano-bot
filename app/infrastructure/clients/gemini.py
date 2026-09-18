@@ -74,6 +74,7 @@ class GeminiIntentResolver(IntentResolver):
                 confidence=response_json.get("confidence", 0.0),
                 entities=response_json.get("entities", {}),
                 response_text=response_text,
+                seeks_product=bool(response_json.get("seeks_product", False)),
             )
 
             latency = int((time.time() - start_time) * 1000)

@@ -70,3 +70,50 @@ async def test_gemini_resolver_logs_to_db():
         assert logs[0].user_id == test_user_id
 
     await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_gemini_resolver_parses_seeks_product():
+    """docs/features/product-vs-advice-intent.md: seeks_product es una señal aparte del intent."""
+    prompt_provider = HazloSanoPromptProvider()
+    resolver = GeminiIntentResolver(
+        api_key="fake_key", prompt_provider=prompt_provider, ai_training_log_repo=AsyncMock()
+    )
+
+    mock_response = MagicMock()
+    mock_response.text = json.dumps(
+        {
+            "intent": "Natural and nutritious food",
+            "confidence": 0.98,
+            "entities": {},
+            "seeks_product": True,
+            "response_text": "¡Claro! Buscando huevo cerca de ti.",
+        }
+    )
+    resolver.client = MagicMock()
+    resolver.client.aio.models.generate_content = AsyncMock(return_value=mock_response)
+
+    result = await resolver.resolve("Quiero comer algo con huevos, tienes algo?")
+
+    assert result.intent == "Natural and nutritious food"
+    assert result.seeks_product is True
+
+
+@pytest.mark.asyncio
+async def test_gemini_resolver_defaults_seeks_product_to_false_when_missing():
+    """Una respuesta vieja del LLM (sin el campo) no debe romper el parseo."""
+    prompt_provider = HazloSanoPromptProvider()
+    resolver = GeminiIntentResolver(
+        api_key="fake_key", prompt_provider=prompt_provider, ai_training_log_repo=AsyncMock()
+    )
+
+    mock_response = MagicMock()
+    mock_response.text = json.dumps(
+        {"intent": "Greeting", "confidence": 0.9, "entities": {}, "response_text": "¡Hola!"}
+    )
+    resolver.client = MagicMock()
+    resolver.client.aio.models.generate_content = AsyncMock(return_value=mock_response)
+
+    result = await resolver.resolve("Hola")
+
+    assert result.seeks_product is False

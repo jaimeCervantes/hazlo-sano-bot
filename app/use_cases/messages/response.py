@@ -77,6 +77,22 @@ class MessageResponder:
                     options=[{"title": "🔍 Ver más opciones", "id": "more_recommendations"}],
                 )
 
+    async def send_advice_confirmation_button(self, msg: message_models.IncomingMessage) -> None:
+        """El botón de "Sí" que sigue al consejo, para quien no quiere escribirlo.
+
+        Solo en Telegram: es el único canal donde ya usamos `send_options_message` para esto (el
+        botón de "más opciones"), y WhatsApp no tiene el mismo patrón de teclado en el resto del
+        bot todavía.
+        """
+        if msg.channel != message_models.MessageChannel.TELEGRAM:
+            return
+
+        await self.messaging_service.send_options_message(
+            msg.sender_id,
+            "¿Buscamos productos o servicios cerca de ti para esto?",
+            options=[{"title": "✅ Sí, buscar", "id": "confirm_advice_search"}],
+        )
+
     async def send_fallback_no_products(
         self, msg: message_models.IncomingMessage, user: Any, is_more_request: bool
     ) -> None:
