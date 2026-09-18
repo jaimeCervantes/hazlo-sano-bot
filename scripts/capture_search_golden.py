@@ -1,21 +1,26 @@
-"""Captura el golden de recomendaciones ANTES de mover la búsqueda a `posts`.
+"""Captura/verifica el golden de recomendaciones sobre el catálogo unificado (`posts`).
 
-Slice 3 de `docs/features/catalogo-unificado.md` (repo comida-justa). El objetivo es poder
-demostrar que el bot recomienda exactamente lo mismo después de cambiar de tabla.
+**Por qué cambió de fuente.** Este golden nació en julio 2026 (slice 3 de
+`docs/features/catalogo-unificado.md`, repo comida-justa) para demostrar, una sola vez, que
+migrar el catálogo de `products` a `posts` no alteraba el ranking. Esa tabla `products` ya no
+existe en la base — se dio de baja después de la migración —, así que esa comparación ya no es
+posible ni falta: ya se probó entonces. Lo que sigue siendo útil es congelar el *candidate pool*
+de `search_posts_semantic()` para las mismas consultas que ya trackeaba el golden, y detectar si
+algo (una migración, un reindexado, una edición de contenido) altera ese orden más adelante. Por
+eso ahora `posts`/`post_translations` es la única fuente, tanto para capturar como para verificar.
 
 Qué se congela y por qué:
 
 - **El candidate pool, no la selección final.** El ranking final aplica
   `membership*0.15 + ads*0.10 + RANDOM()`, así que no es determinista y compararlo sería una
-  prueba intermitente. El pool —los más cercanos por distancia coseno— sí es determinista, y es
-  donde vive el riesgo real de la migración: que los vectores o el filtro cambien.
-- **Cada producto es su propia consulta.** Se usa el embedding ya guardado como vector de
-  consulta, en vez de pedirle uno nuevo a Gemini: no requiere API key, no cuesta y es
-  reproducible bit a bit.
+  prueba intermitente. El pool —los más cercanos por distancia coseno— sí es determinista.
+- **Las mismas consultas que ya vivían en el golden.** Cada consulta es el embedding ya guardado
+  de uno de los productos heredados; no se recalculan desde cero para no ampliar en silencio qué
+  productos quedan protegidos por esta prueba.
 
 Uso:
-    ./venv/Scripts/python scripts/capture_search_golden.py            # graba el golden
-    ./venv/Scripts/python scripts/capture_search_golden.py --verify   # compara contra `posts`
+    uv run python scripts/capture_search_golden.py            # graba el golden desde `posts`
+    uv run python scripts/capture_search_golden.py --verify   # compara el estado actual contra el golden guardado
 """
 
 import asyncio
@@ -32,22 +37,8 @@ from app.infrastructure.database import engine  # noqa: E402
 
 GOLDEN_PATH = Path(__file__).resolve().parents[1] / "tests" / "golden" / "search_golden.json"
 
-# Fuente vieja: la tabla que lee el bot hoy.
-LEGACY_POOL_SQL = text(
-    """
-    SELECT p.id::text AS id, (p.embedding <=> (SELECT embedding FROM products WHERE id = :qid)) AS dist
-    FROM products p
-    JOIN sellers s ON s.id = p.seller_id
-    WHERE p.is_available
-      AND p.embedding IS NOT NULL
-      AND (p.embedding <=> (SELECT embedding FROM products WHERE id = :qid)) < :threshold
-    ORDER BY dist
-    LIMIT :pool_size
-    """
-)
-
-# Fuente nueva: la función SQL que consumen el bot y el sitio. Se verifica la función misma,
-# no una consulta equivalente escrita a mano: lo que se prueba tiene que ser lo que corre.
+# La función SQL que consumen el bot y el sitio. Se congela/verifica la función misma, no una
+# consulta equivalente escrita a mano: lo que se prueba tiene que ser lo que corre.
 POSTS_POOL_SQL = text(
     """
     SELECT f.post_id AS id, f.cosine_dist AS dist
@@ -60,27 +51,29 @@ POSTS_POOL_SQL = text(
 )
 
 
-async def collect(sql, query_ids: list[str], threshold: float, pool_size: int) -> dict:
+async def collect(query_ids: list[str], threshold: float, pool_size: int) -> dict:
     result = {}
 
     async with engine.connect() as conn:
         for qid in query_ids:
-            rows = await conn.execute(
-                sql, {"qid": qid, "threshold": threshold, "pool_size": pool_size}
-            )
-            result[qid] = [
-                {"id": row.id, "dist": round(float(row.dist), 9)} for row in rows
-            ]
+            rows = await conn.execute(POSTS_POOL_SQL, {"qid": qid, "threshold": threshold, "pool_size": pool_size})
+            result[qid] = [{"id": row.id, "dist": round(float(row.dist), 9)} for row in rows]
 
     return result
 
 
-async def query_ids() -> list[str]:
-    async with engine.connect() as conn:
-        rows = await conn.execute(
-            text("SELECT id::text AS id FROM products WHERE embedding IS NOT NULL ORDER BY name")
+def _tracked_query_ids() -> list[str]:
+    """Las consultas que ya vivían en el golden — los productos heredados que se protegen.
+
+    Se recapturan las mismas, no unas nuevas: este script actualiza el golden existente, no
+    decide qué productos merecen quedar congelados.
+    """
+    if not GOLDEN_PATH.exists():
+        raise SystemExit(
+            f"No existe {GOLDEN_PATH} todavía; este script recaptura el golden existente, no "
+            "arranca uno nuevo desde cero."
         )
-        return [row.id for row in rows]
+    return list(json.loads(GOLDEN_PATH.read_text(encoding="utf-8"))["pools"].keys())
 
 
 async def main() -> None:
@@ -89,16 +82,16 @@ async def main() -> None:
     pool_size = settings.RECOMMENDATION_POOL_SIZE
     verify = "--verify" in sys.argv[1:]
 
-    ids = await query_ids()
-    print(f"{len(ids)} productos con embedding; threshold={threshold}, pool_size={pool_size}")
+    ids = _tracked_query_ids()
+    print(f"{len(ids)} consultas trackeadas; threshold={threshold}, pool_size={pool_size}")
 
     if not verify:
-        golden = await collect(LEGACY_POOL_SQL, ids, threshold, pool_size)
+        golden = await collect(ids, threshold, pool_size)
         GOLDEN_PATH.parent.mkdir(parents=True, exist_ok=True)
         GOLDEN_PATH.write_text(
             json.dumps(
                 {
-                    "source": "products",
+                    "source": "posts",
                     "threshold": threshold,
                     "pool_size": pool_size,
                     "pools": golden,
@@ -113,13 +106,11 @@ async def main() -> None:
         await engine.dispose()
         return
 
-    golden = json.loads(GOLDEN_PATH.read_text(encoding="utf-8"))
-    actual = await collect(
-        POSTS_POOL_SQL, list(golden["pools"].keys()), golden["threshold"], golden["pool_size"]
-    )
+    saved = json.loads(GOLDEN_PATH.read_text(encoding="utf-8"))
+    actual = await collect(list(saved["pools"].keys()), saved["threshold"], saved["pool_size"])
 
     mismatches = []
-    for qid, expected_rows in golden["pools"].items():
+    for qid, expected_rows in saved["pools"].items():
         expected = [row["id"] for row in expected_rows]
         got = [row["id"] for row in actual.get(qid, [])]
         if expected != got:
@@ -132,7 +123,7 @@ async def main() -> None:
         await engine.dispose()
         sys.exit(1)
 
-    print(f"\nOK: las {len(golden['pools'])} consultas devuelven el mismo pool, en el mismo orden.")
+    print(f"\nOK: las {len(saved['pools'])} consultas devuelven el mismo pool, en el mismo orden.")
     await engine.dispose()
 
 
