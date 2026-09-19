@@ -378,7 +378,7 @@ la tabla `prompts`**, no el texto por defecto del código. El nombre de la fila 
 Elige la versión nueva (incrementa la última, mira la que hay en este README) y constrúyela:
 
 ```powershell
-$env:IMAGE_TAG="v0.1.95"; docker-compose -f docker-compose.prod.yml build
+$env:IMAGE_TAG="v0.1.96"; docker-compose -f docker-compose.prod.yml build
 ```
 
 ## 2. Revisar la imagen antes de subirla
@@ -482,7 +482,7 @@ gcloud builds submit --tag northamerica-south1-docker.pkg.dev/hazlosano/hazlo-sa
 ## Ejecutar la imagen de producción en local
 
 ```powershell
-$env:IMAGE_TAG="v0.1.95"; docker-compose -f docker-compose.prod.yml up
+$env:IMAGE_TAG="v0.1.96"; docker-compose -f docker-compose.prod.yml up
 ```
 
 ## Testing
