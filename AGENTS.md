@@ -99,7 +99,24 @@ Use imports rooted at `app`, for example `from app.domain...`; never import thro
 ## Database migrations
 
 - If SQLAlchemy models change, create an Alembic migration and inspect both `upgrade()` and `downgrade()`.
-- Generate migrations locally with `uv run alembic revision --autogenerate -m "<description>"`.
+- Generate migrations locally with `uv run alembic revision --autogenerate -m "<description>"`. For a
+  migration that only alters a Postgres enum (`ALTER TYPE ... ADD VALUE`), write it by hand following
+  the pattern of a prior enum migration (e.g. `af4dcd1f9a17_add_values_to_orderstatus_enum.py`) —
+  autogenerate does not detect enum-value changes.
+- Apply pending migrations with `uv run alembic upgrade head`. **This targets whatever `DATABASE_URL`
+  is set in `.env`** — today that is the shared Supabase instance
+  (`aws-1-us-east-1.pooler.supabase.com`), not a local database. There is no separate "apply to prod"
+  command: running this here **is** the shared-database action, so it needs the explicit approval
+  called out above before it runs, not just before deciding to write the migration.
+- **Prerequisite, not checked into git:** `alembic/env.py` pins the connection to
+  `certs/prod-ca-2021.crt` whenever `DATABASE_SSL_REQUIRED=true` (the default). `certs/` is
+  gitignored, so a fresh checkout is missing the file and `alembic upgrade`/`current` fail with
+  `FileNotFoundError` before ever reaching the database. Download the CA certificate from the
+  Supabase dashboard (Project Settings → Database → SSL Configuration → "Download certificate")
+  and save it at `certs/prod-ca-2021.crt` in the repo root. Do not work around this by setting
+  `DATABASE_SSL_REQUIRED=false` — that drops the certificate pin instead of fixing the missing file.
+- Check what is already applied with `uv run alembic current` (reads the shared DB's version row) and
+  `uv run alembic history` (reads only local files, no DB connection).
 - Do not apply, downgrade, or stamp a shared database without explicit approval.
 - Verify the target database supports required PostgreSQL extensions such as PostGIS and pgvector before applying extension-dependent migrations.
 
