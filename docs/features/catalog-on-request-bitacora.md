@@ -351,9 +351,22 @@ oferta aceptada cuya búsqueda volvía vacía.
 
 ### Próximos pasos (opciones)
 
-1. **`alembic upgrade head` contra la base compartida** — parada obligatoria, necesita tu visto
-   bueno. Hasta que se aplique, `accepted_at` no existe en la base y el bot no se puede desplegar:
-   el modelo ya la declara y cualquier `INSERT` fallaría.
+1. ~~**`alembic upgrade head` contra la base compartida**~~ ✅ **Ya estaba aplicada.** Al
+   comprobarlo el 2026-09-18 la base ya devolvía `0056_2026_09_16 (head)` y
+   `product_recommendations.accepted_at` ya existía — se aplicó desde la rama o desde la otra
+   computadora, y esta bitácora se escribió dando por hecho que seguía pendiente.
+
+   **Efecto secundario que conviene conocer:** mientras la base apunta a `0056`, cualquier
+   checkout que no tenga ese fichero no puede correr alembic —
+   `Can't locate revision identified by '0056_2026_09_16'`. Le pasaba a `main` antes de este
+   merge. No es un daño, es el puntero de la base por delante del código; se resuelve trayendo
+   el merge.
+
+   **`alembic check` no sirve de guardia en este repo**, con o sin este merge: la base la
+   comparten el bot y el sitio, y `Base.metadata` del backend no declara las ~40 tablas del sitio
+   (`posts`, `practices`, `pillars`, `habit_*`…), así que autogenerate propone borrarlas todas y
+   recrear `products`, que se dio de baja. Lo único que reporta sobre `product_recommendations`
+   es un `modify_type` de `user_id` (TEXT vs String) que ya existía.
 2. **Actualizar la fila `prompts` id=2** con `search_terms` y `seeks_product` juntos. Los dos
    campos viven ahora en el mismo JSON, y los fallbacks del código son la red de seguridad, no lo
    que produce las respuestas.

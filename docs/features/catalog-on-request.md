@@ -9,8 +9,9 @@
 > `entities.search_terms` para buscar con lo que el modelo propone. Lo que este documento decía
 > sobre un mensaje de oferta aparte queda descrito abajo con lo que de verdad se hizo.
 >
-> `alembic upgrade head` contra la base compartida **sigue sin correrse**: necesita aprobación
-> explícita y es el primer paso del despliegue.
+> **La migración `0056` ya está aplicada** en la base compartida: `alembic current` devuelve
+> `0056_2026_09_16 (head)` y `product_recommendations.accepted_at` existe (verificado el
+> 2026-09-18). Este documento decía lo contrario porque se escribió antes de aplicarla.
 
 ## Contexto
 
@@ -240,9 +241,11 @@ guarde.
 
 ## Cómo llega esto a producción
 
-1. `alembic upgrade head` contra la base compartida — **parada obligatoria**, necesita tu visto
-   bueno. Hasta que se aplique, `accepted_at` no existe en la base y el bot no puede desplegarse:
-   el modelo ya la declara y cualquier `INSERT` fallaría.
+1. ~~`alembic upgrade head` contra la base compartida~~ ✅ **Ya aplicada.** La base está en
+   `0056_2026_09_16` y `accepted_at` existe. Ojo con el efecto secundario: cualquier checkout que
+   **no** tenga el fichero `0056` —`main` antes de este merge, por ejemplo— ya no puede correr
+   ningún comando de alembic, porque no sabe resolver la revisión que la base declara
+   (`Can't locate revision identified by '0056_2026_09_16'`). Se arregla solo al traer el merge.
 2. Actualizar la instrucción de sistema en la tabla `prompts` para que deje de pedir un compromiso.
    ✅ Hecho el 2026-09-16 sobre el prompt `id = 2`, con una copia aparte que conserva el gancho.
 3. Desplegar la imagen.
