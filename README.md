@@ -337,50 +337,152 @@ docker-compose exec backend python -m scripts.seed_products
 docker-compose exec backend python -m scripts.seed_products --csv scripts/template_products.csv
 ```
 
-# Production Build
+# Production Build y Despliegue
 
-Puedes construir el contenedor de producción usando Docker Compose localmente o mediante los servicios de Google Cloud (recomendado si no tienes Docker Desktop corriendo).
+Procedimiento completo para publicar una versión nueva del bot. Los comandos son de **PowerShell**
+en Windows, que es donde se hace hoy.
 
-## Opción 1: Build Local (Docker Compose)
+Datos fijos:
 
-Build y ejecución para producción:
+| | |
+| --- | --- |
+| Registro | `northamerica-south1-docker.pkg.dev/hazlosano/hazlo-sano-bots/whatsapp` |
+| Servicio de Cloud Run | `whatsapp-bot` |
+| Región | `northamerica-south1` |
+| URL | https://whatsapp-bot-962754935342.northamerica-south1.run.app |
 
-```bash
-# Build for production
-$env:IMAGE_TAG="v0.1.95";docker-compose -f docker-compose.prod.yml build
+## 0. Antes de construir
 
-# Subir la imagen a GCP (Artifact Registry)
-docker push northamerica-south1-docker.pkg.dev/hazlosano/hazlo-sano-bots/whatsapp:v0.1.95
+```powershell
+# La suite en verde
+uv run pytest
 
-# Run for production (localmente)
-docker-compose -f docker-compose.prod.yml up
+# La base y el código tienen que coincidir: `current` debe devolver lo mismo que `heads`.
+# Si `current` falla con "Can't locate revision identified by ...", tu checkout va por detrás
+# de la base: haz `git pull` antes de seguir.
+uv run alembic heads
+uv run alembic current
 ```
 
-## Opción 2: Build y Despliegue en GCP (Cloud Build & Cloud Run)
+> **Si hay migraciones sin aplicar, aplícalas ANTES de desplegar la imagen.** Al revés, el código
+> nuevo escribiría en columnas que todavía no existen. Y ojo: `alembic upgrade head` apunta a la
+> `DATABASE_URL` del `.env`, que hoy es la Supabase compartida — no hay un comando aparte para
+> producción. Ver la sección de migraciones.
 
-Si prefieres construir la imagen directamente en los servidores de Google sin depender de Docker en tu computadora local:
+Si el cambio depende de una instrucción de sistema, acuérdate de que **la que manda es la fila de
+la tabla `prompts`**, no el texto por defecto del código. El nombre de la fila que se usa sale de
+`TELEGRAM_SYSTEM_INSTRUCTIONS_NAME` / `WHATSAPP_SYSTEM_INSTRUCTIONS_NAME`.
 
-```bash
-# 1. Empacar, enviar a GCP y construir la imagen en Artifact Registry
-gcloud builds submit --tag northamerica-south1-docker.pkg.dev/hazlosano/hazlo-sano-bots/whatsapp:v0.1.89.
+## 1. Construir la imagen
 
-# 2. Desplegar la nueva imagen en Cloud Run (manteniendo tus variables de entorno intactas)
-gcloud run deploy whatsapp-bot \
-  --image northamerica-south1-docker.pkg.dev/hazlosano/hazlo-sano-bots/whatsapp:v0.1.86 \
-  --region northamerica-south1 \
+Elige la versión nueva (incrementa la última, mira la que hay en este README) y constrúyela:
+
+```powershell
+$env:IMAGE_TAG="v0.1.95"; docker-compose -f docker-compose.prod.yml build
+```
+
+## 2. Revisar la imagen antes de subirla
+
+El `Dockerfile` hace `COPY . .`, así que conviene comprobar qué entró. Una imagen con secretos
+publicada en un registro no se deshace con un borrado.
+
+```powershell
+$IMG = "northamerica-south1-docker.pkg.dev/hazlosano/hazlo-sano-bots/whatsapp:$env:IMAGE_TAG"
+
+# No debe haber .env ni certs/ (el .dockerignore los excluye; esto lo confirma)
+docker run --rm --entrypoint sh $IMG -c 'ls -a /app | grep -iE "^\.env|^certs" || echo OK-sin-secretos'
+
+# Y el código que esperas sí debe estar
+docker run --rm --entrypoint sh $IMG -c 'git log 2>/dev/null; ls app/use_cases/messages/'
+```
+
+## 3. Subir al Artifact Registry
+
+```powershell
+docker push northamerica-south1-docker.pkg.dev/hazlosano/hazlo-sano-bots/whatsapp:$env:IMAGE_TAG
+
+# Confirmar que llegó (consulta remota, no lee tu caché local)
+docker buildx imagetools inspect northamerica-south1-docker.pkg.dev/hazlosano/hazlo-sano-bots/whatsapp:$env:IMAGE_TAG
+```
+
+## 4. Anotar la revisión actual, por si hay que volver
+
+```powershell
+gcloud run services describe whatsapp-bot --region northamerica-south1 `
+  --format="value(status.latestReadyRevisionName)"
+```
+
+Guarda ese nombre (algo como `whatsapp-bot-00102-26f`). Es tu punto de retorno.
+
+## 5. Desplegar
+
+```powershell
+gcloud run deploy whatsapp-bot `
+  --image northamerica-south1-docker.pkg.dev/hazlosano/hazlo-sano-bots/whatsapp:$env:IMAGE_TAG `
+  --region northamerica-south1 `
   --platform managed
 ```
 
+Sin banderas de entorno, **las variables ya configuradas se conservan**. Solo si añades una
+variable *nueva* hay que pasarla:
+
+```powershell
+gcloud run deploy whatsapp-bot `
+  --image northamerica-south1-docker.pkg.dev/hazlosano/hazlo-sano-bots/whatsapp:$env:IMAGE_TAG `
+  --region northamerica-south1 `
+  --platform managed `
+  --update-env-vars MI_VARIABLE_NUEVA="valor"
+```
+
+## 6. Verificar
+
+```powershell
+# Imagen, revisión servida y cuántas variables quedaron (deben seguir siendo las mismas de antes)
+gcloud run services describe whatsapp-bot --region northamerica-south1 `
+  --format="value(spec.template.spec.containers[0].image, status.latestReadyRevisionName)"
+
+gcloud run services describe whatsapp-bot --region northamerica-south1 `
+  --format="value(spec.template.spec.containers[0].env.len())"
+
+# Que responda
+curl.exe -s -o NUL -w "%{http_code}`n" https://whatsapp-bot-962754935342.northamerica-south1.run.app/
+
+# Logs de arranque de la revisión nueva: busca "Application startup complete" y cero ERROR
+$rev = "whatsapp-bot-00103-c52"   # la que acabas de desplegar
+gcloud logging read "resource.type=`"cloud_run_revision`" AND resource.labels.service_name=`"whatsapp-bot`" AND resource.labels.revision_name=`"$rev`"" `
+  --limit 50 --format="value(severity,textPayload)" --freshness=1h
+```
+
+## 7. Volver atrás
+
+Cloud Run conserva las revisiones, así que revertir es redirigir el tráfico — no hay que
+reconstruir nada:
+
+```powershell
+gcloud run services update-traffic whatsapp-bot --region northamerica-south1 `
+  --to-revisions whatsapp-bot-00102-26f=100
+```
+
+## 8. Dejar constancia
+
+Actualiza la etiqueta en este README y commitea (`docs(README.md): update latest image version`),
+para que la próxima persona sepa de qué número partir.
+
 ---
 
-_(Nota: Si agregaste una **nueva** variable de entorno por primera vez, añade la bandera al comando o agrégala manualmente desde la consola web, por ejemplo:_
+## Alternativa: construir en GCP (Cloud Build)
 
-```bash
-gcloud run deploy hazlosano-telegram-catalogo \
-  --image northamerica-south1-docker.pkg.dev/hazlosano/hazlo-sano-bots/whatsapp:v0.1.85 \
-  --region northamerica-south1 \
-  --platform managed \
-  --update-env-vars TELEGRAM_BOT_TOKEN="1234:AbCdXyz"
+Si no tienes Docker Desktop corriendo, la imagen se puede construir en los servidores de Google.
+Sustituye el paso 1 por esto y sigue igual desde el paso 4 (el push lo hace Cloud Build):
+
+```powershell
+gcloud builds submit --tag northamerica-south1-docker.pkg.dev/hazlosano/hazlo-sano-bots/whatsapp:$env:IMAGE_TAG
+```
+
+## Ejecutar la imagen de producción en local
+
+```powershell
+$env:IMAGE_TAG="v0.1.95"; docker-compose -f docker-compose.prod.yml up
 ```
 
 ## Testing
@@ -415,10 +517,9 @@ docker exec -it backend-db-1 psql -U postgres -d hazlosano
 
 ## Production Build
 
-```bash
-# Build and run for production (detached mode)
-docker-compose -f docker-compose.prod.yml up -d --build
-```
+El procedimiento de publicación está arriba, en **[Production Build y Despliegue](#production-build-y-despliegue)**.
+No construyas con `docker-compose -f docker-compose.prod.yml up -d --build` a secas: sin
+`IMAGE_TAG` la imagen queda etiquetada como `latest`, que no es lo que despliega Cloud Run.
 
 # Lis of models of google
 
