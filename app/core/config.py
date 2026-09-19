@@ -19,7 +19,12 @@ class Settings(BaseSettings):
     TELEGRAM_BOT_TOKEN: str = ""
 
     GEMINI_API_KEY: str
-    GEMINI_MODEL: str = "gemini-3.1-flash-live-preview"
+    # Cuidado con la letra: tiene que ser `lite`, no `live`. Los modelos Live solo hablan
+    # bidiGenerateContent por WebSocket y devuelven 400 a `generate_content`, que es lo único que
+    # usa este backend. Y como `GeminiIntentResolver.resolve` captura la excepción y degrada al
+    # resolutor de palabras clave, equivocarse aquí no tira el bot: lo deja contestando peor, en
+    # silencio. El default era `live` y solo funcionaba porque `.env` lo sobrescribía.
+    GEMINI_MODEL: str = "gemini-3.1-flash-lite-preview"
     PORT: int = 8000
 
     # Recommendation semantic search and nearest

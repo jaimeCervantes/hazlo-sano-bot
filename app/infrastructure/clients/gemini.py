@@ -34,6 +34,11 @@ def _sanitize_json(raw: str) -> str:
     return re.sub(r"\\(.)", _fix, raw)
 
 
+# El mismo default que `Settings.GEMINI_MODEL`. `lite`, no `live`: los modelos Live solo
+# hablan por WebSocket y rechazan el `generate_content` de abajo con un 400.
+DEFAULT_MODEL = "gemini-3.1-flash-lite-preview"
+
+
 class GeminiIntentResolver(IntentResolver):
     def __init__(
         self,
@@ -45,7 +50,7 @@ class GeminiIntentResolver(IntentResolver):
         self.client = genai.Client(api_key=api_key)
         self.prompt_provider = prompt_provider
         self.ai_training_log_repo = ai_training_log_repo
-        self.model_name = model or "gemini-3.1-flash-live-preview"
+        self.model_name = model or DEFAULT_MODEL
 
     async def resolve(self, text: str, context: dict[str, Any] | None = None) -> IntentResult:
         start_time = time.time()
