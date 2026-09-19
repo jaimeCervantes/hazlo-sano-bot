@@ -10,6 +10,7 @@ from typing import Any
 import httpx
 
 from app.core.config import get_settings
+from app.domain.models.product_caption import fit_caption
 from app.domain.models.product_url import get_formatted_product_url, resolve_image_url
 from app.domain.ports.services import MessagingService
 
@@ -296,10 +297,15 @@ class TelegramClient(MessagingService):
         safe_name = self._escape_markdown_v2(product.name)
         safe_description = self._escape_markdown_v2(product.description or "")
         safe_price = self._escape_markdown_v2(f"${product.price:.2f}")
-        caption = f"Según lo que buscas, estas opción podría gustarte:\n*{safe_name}*\n"
-        if safe_description:
-            caption += f"{safe_description}\n"
-        caption += f"*Precio: {safe_price}*\n"
+        # El pie de foto tiene que caber en los 1024 caracteres que acepta Telegram. Pasarse no lo
+        # recorta: rechaza el envío con un 400, la ficha cae al camino de texto de más abajo y el
+        # producto llega sin su imagen. Lo que cede espacio es la descripción; el nombre y el
+        # precio no, y la descripción entera sigue a un toque en el botón de detalles.
+        caption = fit_caption(
+            head=f"Según lo que buscas, estas opción podría gustarte:\n*{safe_name}*\n",
+            description=f"{safe_description}\n" if safe_description else "",
+            tail=f"*Precio: {safe_price}*\n",
+        )
 
         settings = get_settings()
         image_url = resolve_image_url(
@@ -333,10 +339,14 @@ class TelegramClient(MessagingService):
                 # Fallback: send photo without parse_mode
                 logger.warning("MarkdownV2 photo send failed, retrying without parse_mode")
                 try:
-                    plain_caption = f"{product.name}\n"
-                    if product.description:
-                        plain_caption += f"{product.description}\n"
-                    plain_caption += f"Precio: ${product.price:.2f}\n"
+                    # También recortado: si no, este segundo intento se estrella contra el mismo
+                    # límite y son dos llamadas para acabar igual. Así queda para lo que se
+                    # escribió — un problema de escapado de MarkdownV2.
+                    plain_caption = fit_caption(
+                        head=f"{product.name}\n",
+                        description=f"{product.description}\n" if product.description else "",
+                        tail=f"Precio: ${product.price:.2f}\n",
+                    )
                     plain_data = {"chat_id": to, "photo": image_url, "caption": plain_caption}
                     if product.product_url:
                         plain_data["reply_markup"] = data.get("reply_markup")

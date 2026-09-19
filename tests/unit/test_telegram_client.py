@@ -5,6 +5,7 @@ import httpx
 import pytest
 
 from app.domain.models.product import Product
+from app.domain.models.product_caption import CAPTION_LIMIT
 from app.infrastructure.clients.telegram import TelegramClient, escape_markdown_v2
 
 
@@ -195,3 +196,62 @@ def test_mixed_formatting_and_plain():
     assert "*Bold*" in result
     assert "_italic_" in result
     assert "done\\." in result
+
+
+@pytest.mark.asyncio
+@patch("app.infrastructure.clients.telegram.httpx.AsyncClient")
+async def test_una_descripcion_larga_no_tumba_el_envio_de_la_foto(mock_async_client_class):
+    """El caso de «Miel de Abeja Apis Dorada»: 1975 caracteres de caption, y Telegram corta en 1024.
+
+    El 400 hacía caer la ficha al camino de texto, así que el producto llegaba **sin su imagen**
+    aunque la imagen estuviera perfectamente registrada. Le pasaba a 66 de los 417 productos a la
+    venta, que eran justo los mejor descritos.
+    """
+    mock_response = AsyncMock()
+    mock_response.status_code = 200
+    mock_response.raise_for_status = MagicMock()
+
+    mock_client_instance = AsyncMock()
+    mock_client_instance.post.return_value = mock_response
+    mock_async_client_class.return_value.__aenter__.return_value = mock_client_instance
+
+    largo = a_product(name="Miel de Abeja Apis Dorada 1 litro", description="miel multiflora " * 200)
+    result = await make_client().send_product_message("12345", largo)
+
+    _args, kwargs = mock_client_instance.post.call_args
+    caption = kwargs["json"]["caption"]
+
+    assert result is True
+    assert len(caption) <= CAPTION_LIMIT
+    assert "Miel de Abeja Apis Dorada" in caption
+    assert "96" in caption or "Precio" in caption
+
+
+@pytest.mark.asyncio
+@patch("app.infrastructure.clients.telegram.httpx.AsyncClient")
+async def test_el_reintento_sin_markdown_tampoco_se_pasa_del_limite(mock_async_client_class):
+    """El reintento reconstruía el caption sin recortarlo, así que volvía a dar 400 por lo mismo.
+
+    Dos llamadas a la API para acabar igual. Ahora el segundo intento sirve para lo que se escribió
+    —un problema de escapado— y no se estrella contra el mismo muro.
+    """
+    fallando = AsyncMock()
+    fallando.status_code = 400
+    fallando.raise_for_status = MagicMock(
+        side_effect=httpx.HTTPStatusError("bad request", request=MagicMock(), response=MagicMock())
+    )
+    bien = AsyncMock()
+    bien.status_code = 200
+    bien.raise_for_status = MagicMock()
+
+    mock_client_instance = AsyncMock()
+    mock_client_instance.post.side_effect = [fallando, bien]
+    mock_async_client_class.return_value.__aenter__.return_value = mock_client_instance
+
+    largo = a_product(description="miel multiflora de Tezonapa " * 200)
+    result = await make_client().send_product_message("12345", largo)
+
+    assert result is True
+    segundo_intento = mock_client_instance.post.call_args_list[1]
+    assert len(segundo_intento.kwargs["json"]["caption"]) <= CAPTION_LIMIT
+    assert "parse_mode" not in segundo_intento.kwargs["json"]

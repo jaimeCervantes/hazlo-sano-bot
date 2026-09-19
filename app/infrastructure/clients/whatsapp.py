@@ -5,6 +5,7 @@ import traceback
 import httpx
 
 from app.core.config import get_settings
+from app.domain.models.product_caption import fit_caption
 from app.domain.models.product_url import get_formatted_product_url, resolve_image_url
 from app.domain.ports.services import WhatsAppService
 
@@ -69,17 +70,22 @@ class WhatsAppClient(WhatsAppService):
         """Sends a rich multimedia message (image + caption) with product details."""
         settings = get_settings()
 
-        # Ensure we don't exceed the WhatsApp caption limit (1024 chars)
-        caption = f"Según lo que buscas, estas opción podría gustarte:\n*{product.name}*\n"
-        if product.description:
-            caption += f"{product.description}\n"
-        caption += f"*Precio: ${product.price:.2f}*\n"
-
+        # El pie de foto cabe en los 1024 que acepta WhatsApp, y lo que cede espacio es la
+        # descripción. Antes se recortaba con `caption[:1024]` al final, o sea DESPUÉS de pegar el
+        # enlace de compra: en las fichas con descripción larga el enlace era lo primero que se
+        # perdía, que es justo lo contrario de lo que interesa conservar.
+        tail = f"*Precio: ${product.price:.2f}*\n"
         if product.product_url:
             formatted_url = get_formatted_product_url(product.product_url, settings.PRODUCT_URL_MESSAGE)
-            caption += f"\n👉 *Más detalles / Comprar:* {formatted_url}\n"
+            tail += f"\n👉 *Más detalles / Comprar:* {formatted_url}\n"
         else:
-            caption += "\n"
+            tail += "\n"
+
+        caption = fit_caption(
+            head=f"Según lo que buscas, estas opción podría gustarte:\n*{product.name}*\n",
+            description=f"{product.description}\n" if product.description else "",
+            tail=tail,
+        )
 
         # WhatsApp requires a valid URL. Fallback order: Product Image -> Seller Logo -> Placeholder
         image_url = resolve_image_url(
@@ -92,7 +98,7 @@ class WhatsAppClient(WhatsAppService):
             "messaging_product": "whatsapp",
             "to": self.format_whatsapp_number(to),
             "type": "image",
-            "image": {"link": image_url, "caption": caption[:1024]},
+            "image": {"link": image_url, "caption": caption},
         }
 
         logger.debug("Sending product message to %s with payload: %s", to, data)

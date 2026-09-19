@@ -6,11 +6,12 @@ purely synchronous — no HTTP calls needed.
 """
 
 import uuid
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
 from app.domain.models.product import Product
+from app.domain.models.product_caption import CAPTION_LIMIT
 from app.infrastructure.clients.whatsapp import WhatsAppClient
 
 
@@ -151,3 +152,39 @@ def test_format_whatsapp_number_strips_special_chars():
     client = make_client()
     result = client.format_whatsapp_number("+52-155-590-01234")
     assert result.isdigit()
+
+
+@pytest.mark.asyncio
+@patch("app.infrastructure.clients.whatsapp.httpx.AsyncClient")
+async def test_el_enlace_de_compra_sobrevive_a_una_descripcion_larga(mock_async_client_class):
+    """El recorte era `caption[:1024]` aplicado DESPUÉS de pegar el enlace.
+
+    Así, en los productos con descripción larga —los mismos 66 que en Telegram perdían la foto—
+    lo primero que se perdía aquí era el enlace de compra, que es lo último del texto. El caption
+    sí cabía, pero llegaba sin el botón que lleva a comprar.
+    """
+    mock_response = AsyncMock()
+    mock_response.status_code = 200
+    mock_response.raise_for_status = MagicMock()
+    mock_response.json = MagicMock(return_value={})
+
+    mock_client_instance = AsyncMock()
+    mock_client_instance.post.return_value = mock_response
+    mock_async_client_class.return_value.__aenter__.return_value = mock_client_instance
+
+    largo = Product(
+        id=uuid.uuid4(),
+        name="Miel de Abeja Apis Dorada 1 litro",
+        price=350.0,
+        description="miel multiflora de Tezonapa " * 200,
+        image_url="https://storage.googleapis.com/products/miel.webp",
+        product_url="https://tienda.example/miel",
+    )
+    await make_client().send_product_message("5215550000000", largo)
+
+    _args, kwargs = mock_client_instance.post.call_args
+    caption = kwargs["json"]["image"]["caption"]
+
+    assert len(caption) <= CAPTION_LIMIT
+    assert "tienda.example/miel" in caption, "el enlace de compra se perdio en el recorte"
+    assert "Precio" in caption
