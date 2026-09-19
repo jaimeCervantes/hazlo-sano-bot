@@ -93,7 +93,7 @@ Usuario: "Quiero un bowl"
 → Estado: ordering
 → Backend responde con AI: "¿Te gustaría agregar un Jugo Verde?"
 → Semantic Search: Encuentra el "Jugo Verde Detox" (similitud > 0.7)
-→ Backend responde con Rich Media: 
+→ Backend responde con Rich Media:
   [Imagen] *Jugo Verde Detox*
   Descripción + $65.00
   👉 Más detalles: http://tienda...
@@ -347,10 +347,10 @@ Build y ejecución para producción:
 
 ```bash
 # Build for production
-$env:IMAGE_TAG="v0.1.89";docker-compose -f docker-compose.prod.yml build
+$env:IMAGE_TAG="v0.1.94";docker-compose -f docker-compose.prod.yml build
 
 # Subir la imagen a GCP (Artifact Registry)
-docker push northamerica-south1-docker.pkg.dev/hazlosano/hazlo-sano-bots/whatsapp:v0.1.89
+docker push northamerica-south1-docker.pkg.dev/hazlosano/hazlo-sano-bots/whatsapp:v0.1.94
 
 # Run for production (localmente)
 docker-compose -f docker-compose.prod.yml up
@@ -370,8 +370,10 @@ gcloud run deploy whatsapp-bot \
   --region northamerica-south1 \
   --platform managed
 ```
-****
-*(Nota: Si agregaste una **nueva** variable de entorno por primera vez, añade la bandera al comando o agrégala manualmente desde la consola web, por ejemplo:*
+
+---
+
+_(Nota: Si agregaste una **nueva** variable de entorno por primera vez, añade la bandera al comando o agrégala manualmente desde la consola web, por ejemplo:_
 
 ```bash
 gcloud run deploy hazlosano-telegram-catalogo \
@@ -380,7 +382,6 @@ gcloud run deploy hazlosano-telegram-catalogo \
   --platform managed \
   --update-env-vars TELEGRAM_BOT_TOKEN="1234:AbCdXyz"
 ```
-
 
 ## Testing
 
@@ -428,7 +429,7 @@ client = genai.Client(api_key="[ENCRYPTION_KEY]")
 
 for m in client.models.list():
     print(m.name)
-``` 
+```
 
 ## TODO / Pending Enhancements
 
@@ -455,7 +456,7 @@ TELEGRAM_BOT_TOKEN="tu_token_generado_por_botfather"
 
 ### 3. Registrar el Webhook de Telegram
 
-Telegram necesita saber a qué URL debe enviar de forma activa los mensajes entrantes de los usuarios o las interacciones a través de *Inline Queries*.
+Telegram necesita saber a qué URL debe enviar de forma activa los mensajes entrantes de los usuarios o las interacciones a través de _Inline Queries_.
 
 Sustituye `<TU_TOKEN>` con el token que te dio BotFather y `<TU_URL_PUBLICA>` con la dirección pública de tu servidor (ej: `https://api.tu-dominio.com` o una URL temporal de ngrok si estás en desarrollo local). La ruta final debe apuntar a tu enrutador de Telegram (generalmente `/api/v1/telegram/webhook`).
 
