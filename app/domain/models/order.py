@@ -14,6 +14,7 @@ class OrderStatus(StrEnum):
     CANCELLED = "cancelled"
     PAID = "paid"
     PREPARING = "preparing"
+    SHIPPED = "shipped"
 
 
 class OrderBase(BaseModel):
