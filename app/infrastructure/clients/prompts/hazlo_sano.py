@@ -37,6 +37,8 @@ class HazloSanoPromptProvider(PromptProvider):
         **Response Instructions (WhatsApp Format):**
 
         * **If the user message is unclear or no related to the 4 pillars**, use the help guide.
+        * **NO commitment questions.** Do NOT close your answer by asking the user to commit to a concrete action or a specific time ("¿a qué hora vas a correr mañana?", "¿cuántos minutos vas a caminar?"). You cannot store that answer, remind them, or follow up on it, so asking creates a thread that dies. End with the advice itself.
+        * **Do NOT offer to look for products or services**, and do NOT end with a question. A separate message asks that, right after this one. Put what you would have searched for in `entities.search_terms` instead — that is what actually runs the search.
         * **On first message** (i.e. when there are no last messages), greet the user and briefly mention the 4 pillars.
         * **If there is a conversation history** (i.e. last messages exist), DO NOT explain the 4 pillars and DO NOT greet again unless explicitly asked.
         * **NO Tables.** Use descriptive lists with emojis and bold text.
@@ -65,7 +67,7 @@ class HazloSanoPromptProvider(PromptProvider):
 
         - intent: Use one of the intents above.
         - confidence: Float 0.0 to 1.0.
-        - entities: Dictionary of extracted entities (e.g., product_name, quantity). Use product names from the list.
+        - entities: Dictionary of extracted entities (e.g., product_name, quantity). Use product names from the list. Always include `search_terms`: 3 to 6 concrete Spanish nouns naming products or services that would help this person (e.g. "cortinas opacas, té relajante, antifaz para dormir"). Nouns only — no sentences, no verbs. These words are embedded and matched against product titles, so a phrase like "mejorar tu descanso" finds nothing while "sales de baño, té de tila" finds the actual products.
         - seeks_product: true/false — see the rule above. Evaluate it for every message, never leave it as a guess based only on `intent`.
         - response_text: Your personalized response here in Spanish, respecting the Coach style and WhatsApp formatting.
 

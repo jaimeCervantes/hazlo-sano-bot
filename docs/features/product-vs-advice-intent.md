@@ -1,5 +1,12 @@
 # Separar consejo de búsqueda de producto por intención
 
+> **Convergió con `docs/features/catalog-on-request.md` el 2026-09-18.** Aquella rama atacaba el
+> mismo problema desde otra computadora. Del merge sobrevive de aquí la composición del mensaje
+> (consejo + práctica en uno, cerrando con la pregunta) y `seeks_product`; y de allá la mecánica:
+> `product_recommendations.accepted_at` (migración `0056`) para saber si la oferta se contestó, y
+> `entities.search_terms` para buscar con los sustantivos que propone el modelo. La bitácora del
+> merge está en `docs/features/catalog-on-request-bitacora.md`.
+
 ## Contexto
 
 - **Problem:** el bot no distingue "quiero comprar/encontrar X" de "quiero consejo sobre X". Hoy,
@@ -55,8 +62,14 @@ Cuando llega el siguiente mensaje y resuelve a intent `Confirmation`:
   con el `response_text` del LLM, sin buscar nada por su cuenta.
 
 **Alcance:** solo el `orchestrator.py` (persistir la oferta pendiente al enviar el consejo, y
-resolverla al recibir `Confirmation`). No cambia el esquema de `product_recommendations` ni las
-demás intenciones.
+resolverla al recibir `Confirmation`). No cambia las demás intenciones.
+
+> **Corregido el 2026-09-18.** Este slice se entregó sin tocar el esquema, marcando la oferta
+> pendiente por «`product_ids` vacío». Ese criterio tenía un fallo: `search_and_update_session`
+> deja `product_ids` vacío **también cuando la búsqueda no encontró nada**, así que una oferta ya
+> aceptada seguía contando como pendiente y el siguiente «sí» repetía la misma búsqueda fallida.
+> Desde el merge lo decide `product_recommendations.accepted_at` (migración `0056`), que además
+> da la métrica de cuánta gente pide el catálogo cuando se le pregunta.
 
 ### Criterios de aceptación (slice 2)
 

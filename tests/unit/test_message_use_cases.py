@@ -594,13 +594,16 @@ async def test_pillar_intent_without_practice_still_asks_and_skips_search():
 # ── Confirmación tras consejo pendiente (slice 2) ────────────────────────────
 
 
-def _pending_advice_offer(intent="Sleep and rest", query="no puedo dormir", product_ids=None, age=None):
+def _pending_advice_offer(intent="Sleep and rest", query="no puedo dormir", product_ids=None, age=None, accepted=False):
     offer = MagicMock()
     offer.id = uuid.uuid4()
     offer.intent = intent
     offer.query = query
     offer.product_ids = product_ids if product_ids is not None else []
     offer.created_at = datetime.now(UTC) - age if age else datetime.now(UTC)
+    # Hay que fijarlo a mano: un MagicMock inventa cualquier atributo que se le pida, así que sin
+    # esta línea `accepted_at` sería un Mock —no None— y ninguna oferta parecería pendiente.
+    offer.accepted_at = datetime.now(UTC) if accepted else None
     return offer
 
 
@@ -752,7 +755,9 @@ async def test_confirmation_with_already_consumed_offer_sends_response_text():
     )
 
     recommendation_repo = AsyncMock()
-    recommendation_repo.get_last_by_user.return_value = _pending_advice_offer(product_ids=[str(uuid.uuid4())])
+    recommendation_repo.get_last_by_user.return_value = _pending_advice_offer(
+        accepted=True, product_ids=[str(uuid.uuid4())]
+    )
 
     product_repo = AsyncMock()
     messaging = AsyncMock()

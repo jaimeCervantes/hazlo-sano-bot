@@ -5,6 +5,7 @@ from app.domain.models import message as message_models
 from app.domain.models.practice import Practice
 from app.domain.ports import repositories, services
 
+from .offer import OFFER_BUTTON_TITLE, OFFER_CALLBACK
 from .practices import format_practice
 
 logger = logging.getLogger(__name__)
@@ -90,7 +91,7 @@ class MessageResponder:
         await self.messaging_service.send_options_message(
             msg.sender_id,
             "¿Buscamos productos o servicios cerca de ti para esto?",
-            options=[{"title": "✅ Sí, buscar", "id": "confirm_advice_search"}],
+            options=[{"title": OFFER_BUTTON_TITLE, "id": OFFER_CALLBACK}],
         )
 
     async def send_fallback_no_products(

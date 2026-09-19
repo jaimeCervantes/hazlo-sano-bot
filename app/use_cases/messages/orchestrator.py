@@ -1,5 +1,5 @@
 import logging
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Any
 
 from app.core.config import get_settings
@@ -7,9 +7,10 @@ from app.domain.models import message as message_models
 from app.domain.models import user as user_models
 from app.domain.ports import repositories, services
 
+from .offer import CONFIRMATION_INTENT, OFFER_TTL, is_pending_offer
 from .practices import PracticeAdvisor, compose_advice_message
 from .response import MessageResponder
-from .search import ProductSearcher
+from .search import ProductSearcher, search_terms
 from .session import SessionResolver
 
 logger = logging.getLogger(__name__)
@@ -25,12 +26,9 @@ _PILLAR_INTENTS = [
     "Emotional and psychological health",
 ]
 
-# El «sí» a la pregunta de cierre del consejo.
-_CONFIRMATION_INTENT = "Confirmation"
-
-# Cuánto vive una oferta de consejo pendiente. Misma ventana que ya usa la sesión de "más
-# opciones": pasado ese tiempo, un "sí" suelto ya no se puede atribuir con confianza a ese consejo.
-_PENDING_OFFER_WINDOW = timedelta(hours=1)
+# El «sí» a la pregunta de cierre del consejo (`CONFIRMATION_INTENT`) y cuánto vive la oferta
+# que lo espera (`OFFER_TTL`) viven en `offer.py`: `session.py` reconoce el mismo sí y tiene
+# que medir la misma ventana, así que el valor no puede estar escrito en dos sitios.
 
 
 class MessageUseCases:
@@ -132,12 +130,19 @@ class MessageUseCases:
                 is_relevant and (intent_result.intent == _PRODUCT_INTENT or intent_result.seeks_product)
             )
 
+            # Los sustantivos concretos que el modelo propuso buscar («cortinas opacas, té
+            # relajante») miden mucho mejor que el mensaje entero: una consulta de pilar
+            # («Alimentación») queda a la misma distancia de todo el catálogo a la vez y el umbral
+            # la corta. Si el modelo no propuso ninguno, se busca con el mensaje, como siempre.
+            query = search_terms(intent_result.entities) if intent_result else None
+            query = query or msg.text
+
             if seeks_product:
                 # Pide un producto/artículo concreto (o está paginando el catálogo): responde solo
                 # con productos, sin consejo ni práctica de por medio. Anteponer eso a quien ya sabe
                 # qué quiere es ruido, no ayuda.
                 recommended_products, current_session = await self.searcher.search_and_update_session(
-                    query=msg.text,
+                    query=query,
                     intent_name=intent_result.intent,
                     user=user,
                     settings=settings,
@@ -165,16 +170,12 @@ class MessageUseCases:
                 await self.responder.send_advice_confirmation_button(msg)
 
                 # Deja una marca de "consejo ofrecido, catálogo pendiente" para que, si la persona
-                # contesta que sí, no tenga que repetir lo que ya escribió.
-                await self.searcher.recommendation_repo.create(
-                    user_id=user.id,
-                    intent=intent_result.intent,
-                    query=msg.text,
-                    message_id=None,
-                    product_ids=[],
-                )
+                # contesta que sí, no tenga que repetir lo que ya escribió. Se guardan los términos
+                # y no la pregunta humana: con los términos es con lo que hay que volver a buscar.
+                # La pregunta no se pierde, vive en `messages`, que es su sitio.
+                await self.searcher.open_offer(user=user, intent_name=intent_result.intent, query=query)
 
-            elif intent_result and intent_result.intent == _CONFIRMATION_INTENT:
+            elif intent_result and intent_result.intent == CONFIRMATION_INTENT:
                 pending_offer = await self._pending_advice_offer(user.id)
 
                 if pending_offer:
@@ -217,21 +218,26 @@ class MessageUseCases:
             await self.responder.stop_typing(msg)
 
     async def _pending_advice_offer(self, user_id: str) -> Any | None:
-        """La última oferta de consejo sin catálogo todavía, si sigue vigente.
+        """La última oferta de consejo sin contestar, si sigue vigente.
 
         "Vigente" es: la última recomendación del usuario fue de un pilar (no de un producto ya
-        buscado), no lleva productos todavía, y no pasó la ventana de reutilización de sesión. Fuera
-        de esa ventana, un "sí" suelto ya no se puede atribuir con confianza a ese consejo.
+        buscado), nadie ha dicho todavía que sí, y no pasó la ventana de reutilización de sesión.
+        Fuera de esa ventana, un "sí" suelto ya no se puede atribuir con confianza a ese consejo.
+
+        Lo que decide es `accepted_at`, no si la sesión trae productos. Con el criterio viejo, una
+        búsqueda aceptada que no encontró nada se quedaba sin productos y por tanto seguía
+        contando como "pendiente": el siguiente "sí" repetía la misma búsqueda fallida. Y son
+        justamente las consultas de pilar las que más a menudo vuelven vacías.
         """
         last_rec = await self.searcher.recommendation_repo.get_last_by_user(user_id)
-        if not last_rec or last_rec.intent not in _PILLAR_INTENTS or getattr(last_rec, "product_ids", None):
+        if not last_rec or last_rec.intent not in _PILLAR_INTENTS or not is_pending_offer(last_rec):
             return None
 
         created_at = getattr(last_rec, "created_at", None)
         if isinstance(created_at, datetime):
             if created_at.tzinfo is None:
                 created_at = created_at.replace(tzinfo=UTC)
-            if (datetime.now(UTC) - created_at) >= _PENDING_OFFER_WINDOW:
+            if (datetime.now(UTC) - created_at) >= OFFER_TTL:
                 return None
 
         return last_rec

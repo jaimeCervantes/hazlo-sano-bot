@@ -24,6 +24,9 @@ class ProductRecommendation(Base):
     product_ids: Mapped[list[str]] = mapped_column(
         JSON, default=list, server_default=text("'[]'::jsonb")
     )  # Stored as JSON array of product UUID strings
+    # Nulo mientras la oferta de catálogo siga sin contestar. Con fecha, la persona pidió que
+    # buscáramos —o nunca se le preguntó, que es el caso de todo lo anterior a la migración 0056.
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

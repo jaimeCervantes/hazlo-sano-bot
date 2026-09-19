@@ -158,7 +158,14 @@ class RecommendationRepository(ABC):
         query: str | None = None,
         message_id: uuid.UUID | None = None,
         product_ids: list[uuid.UUID] | None = None,
+        accepted: bool = True,
     ) -> Any:
+        """La sesión de recomendación.
+
+        `accepted=False` la abre como una **oferta**: se preguntó si buscamos y todavía nadie ha
+        contestado. Por omisión nace aceptada, porque buscar sin preguntar sigue siendo lo correcto
+        cuando la persona pidió el producto ella misma.
+        """
         pass
 
     @abstractmethod
@@ -167,6 +174,15 @@ class RecommendationRepository(ABC):
 
     @abstractmethod
     async def add_product_ids(self, recommendation_id: uuid.UUID, product_ids: list[uuid.UUID]) -> None:
+        pass
+
+    @abstractmethod
+    async def mark_accepted(self, recommendation_id: uuid.UUID) -> None:
+        """Deja constancia de que la persona sí quería el catálogo.
+
+        Es lo que separa «se le ofreció» de «lo pidió», que es la pregunta de producto que hasta
+        ahora no se podía contestar con datos.
+        """
         pass
 
 
