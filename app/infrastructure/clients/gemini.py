@@ -34,6 +34,20 @@ def _sanitize_json(raw: str) -> str:
     return re.sub(r"\\(.)", _fix, raw)
 
 
+def _parse_first_json_object(raw: str) -> dict[str, Any]:
+    """Parse the first JSON value and ignore anything Gemini appends after it.
+
+    The model sometimes emits a valid object followed by a second object or loose text, which
+    `json.loads` rejects as "Extra data" and sends every message to the keyword fallback.
+    """
+    text = _sanitize_json(raw).lstrip()
+    response_json, end = json.JSONDecoder().raw_decode(text)
+    trailing = text[end:].strip()
+    if trailing:
+        logger.warning("Gemini appended data after the JSON response; ignoring it: %r", trailing[:500])
+    return response_json
+
+
 # El mismo default que `Settings.GEMINI_MODEL`. `lite`, no `live`: los modelos Live solo
 # hablan por WebSocket y rechazan el `generate_content` de abajo con un 400.
 DEFAULT_MODEL = "gemini-3.1-flash-lite-preview"
@@ -68,7 +82,7 @@ class GeminiIntentResolver(IntentResolver):
                 },
             )
 
-            response_json = json.loads(_sanitize_json(response.text))
+            response_json = _parse_first_json_object(response.text)
             response_text = response_json.get("response_text", "")
 
             if hasattr(response, "usage_metadata"):
