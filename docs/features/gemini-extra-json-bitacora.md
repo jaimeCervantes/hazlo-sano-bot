@@ -35,6 +35,21 @@ resolución de intención (visto en el log de producción: `Extra data: line 13 
   `httpx` registra la URL completa, que incluye `/bot<token>/`. Está anotado en el TODO del README.
 - Subir el logger `httpx` a `WARNING` para que el token no vuelva a salir en los logs.
 
+**Despliegue (2026-10-20, aprobado por el usuario):**
+
+- Antes de construir, `alembic current` coincidía con `heads` (`0063_2026_10_14`).
+- La imagen `v0.1.97` se construyó con Cloud Build, porque Docker Desktop no estaba corriendo.
+  Digest: `sha256:d6fb8f496f562e9d6edd25f14f1239dbab39c5e1f7a5a57da8988f0f18b62ac3`.
+- Se añadió `.gcloudignore`: sin él se subían a Cloud Build los `.env.backend` y `.env.database`
+  versionados.
+- El primer `gcloud run deploy` falló por timeout de la sonda de arranque (revisión
+  `whatsapp-bot-00105-4hp`): `uv` instalaba las dependencias de desarrollo al arrancar y la red
+  iba lenta. El tráfico siguió en `whatsapp-bot-00104-lwr`. El reintento con la misma imagen
+  funcionó: `whatsapp-bot-00106-sld` sirve el 100 %, con 22 variables de entorno (igual que
+  antes) y `GET /` devolviendo 200.
+- Se desplegó desde la rama `fix/gemini-extra-json`, todavía sin integrar en `main`.
+- Punto de retorno: `whatsapp-bot-00104-lwr`.
+
 ### Recap
 
 El bot vuelve a usar la respuesta de Gemini aunque el modelo agregue contenido después del JSON.

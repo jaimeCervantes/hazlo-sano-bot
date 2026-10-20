@@ -353,6 +353,9 @@ Datos fijos:
 
 ## 0. Antes de construir
 
+Construye desde `main` actualizado (`git switch main; git pull`). Si despliegas una rama sin
+integrar, el próximo despliegue desde `main` borra ese cambio de producción sin que nadie lo note.
+
 ```powershell
 # La suite en verde
 uv run pytest
@@ -378,7 +381,7 @@ la tabla `prompts`**, no el texto por defecto del código. El nombre de la fila 
 Elige la versión nueva (incrementa la última, mira la que hay en este README) y constrúyela:
 
 ```powershell
-$env:IMAGE_TAG="v0.1.96"; docker-compose -f docker-compose.prod.yml build
+$env:IMAGE_TAG="v0.1.97"; docker-compose -f docker-compose.prod.yml build
 ```
 
 ## 2. Revisar la imagen antes de subirla
@@ -434,6 +437,21 @@ gcloud run deploy whatsapp-bot `
   --update-env-vars MI_VARIABLE_NUEVA="valor"
 ```
 
+**Si falla con `Container failed to become healthy. Startup probes timed out`**, producción no se
+entera: Cloud Run deja el 100 % del tráfico en la revisión anterior, y la nueva queda con
+`READY=False`. Lee los logs de esa revisión (comando del paso 6):
+
+- Si se ve un `ImportError`, un `Traceback` o una variable de entorno que falta, es un error real.
+  Corrígelo y construye otra versión.
+- Si solo se ve `Downloading ...` / `Installed N packages` y luego nada, fue un arranque lento.
+  Pasó el 2026-10-20 con `v0.1.97`: el reintento con la misma imagen arrancó en 6 s. Repite el
+  `gcloud run deploy` tal cual, una vez.
+
+```powershell
+gcloud run revisions list --service whatsapp-bot --region northamerica-south1 --limit 3 `
+  --format="table(name,ready,image)"
+```
+
 ## 6. Verificar
 
 ```powershell
@@ -473,16 +491,29 @@ para que la próxima persona sepa de qué número partir.
 ## Alternativa: construir en GCP (Cloud Build)
 
 Si no tienes Docker Desktop corriendo, la imagen se puede construir en los servidores de Google.
-Sustituye el paso 1 por esto y sigue igual desde el paso 4 (el push lo hace Cloud Build):
+Así se desplegó `v0.1.97`. Sustituye los pasos 1 a 3 por esto y sigue desde el paso 4.
+
+Antes de enviar nada, revisa qué se va a subir. `gcloud` sube el directorio a un bucket de GCS,
+y lo que sube lo decide `.gcloudignore`, no `.dockerignore`. El `.gcloudignore` del repo
+excluye `.env`, `.env.*`, `certs/` y todo lo que ignora `.gitignore`:
 
 ```powershell
+# No debe salir nada: ni .env*, ni certs/, ni .venv
+gcloud meta list-files-for-upload | Select-String -Pattern '\.env|certs|\.venv'
+
+# Construye en Cloud Build y sube la imagen al Artifact Registry (unos 2 minutos)
 gcloud builds submit --tag northamerica-south1-docker.pkg.dev/hazlosano/hazlo-sano-bots/whatsapp:$env:IMAGE_TAG
 ```
+
+El comando termina con `STATUS SUCCESS` y el `digest` de la imagen; guárdalo para el commit del
+paso 8. La revisión de la imagen del paso 2 necesita Docker local y aquí no se hace. La
+comprobación de `list-files-for-upload` la sustituye: si un archivo no se sube, no puede acabar
+en la imagen.
 
 ## Ejecutar la imagen de producción en local
 
 ```powershell
-$env:IMAGE_TAG="v0.1.96"; docker-compose -f docker-compose.prod.yml up
+$env:IMAGE_TAG="v0.1.97"; docker-compose -f docker-compose.prod.yml up
 ```
 
 ## Testing
@@ -536,6 +567,7 @@ for m in client.models.list():
 
 - [ ] **Security**: Implement `X-Hub-Signature-256` payload validation for the WhatsApp webhook endpoint (`/api/v1/whatsapp/webhook`) to match the Facebook Messenger security standard.
 - [ ] **Security (urgente)**: Revocar el token del bot de Telegram en @BotFather (`/revoke`) y actualizar `TELEGRAM_BOT_TOKEN` en el despliegue. Quedó expuesto en los logs de producción del 2026-10-20 porque `httpx` registra la URL completa (`/bot<token>/...`).
+- [ ] **Deploy**: En cada arranque, el `CMD` del `Dockerfile` (`uv run uvicorn ...`) vuelve a sincronizar e instala las dependencias de desarrollo (ruff, pygments, etc.), que `uv sync --no-dev` había dejado fuera. Eso alarga el arranque y lo hace depender de la red; el 2026-10-20 llegó a tumbar un despliegue por timeout. Arreglo probable: `uv run --no-sync` o llamar directamente a `/app/.venv/bin/uvicorn`.
 - [ ] **Security**: Subir el logger `httpx` a `WARNING` para que el token de Telegram no vuelva a aparecer en los logs.
 
 ## Configuración de Telegram
