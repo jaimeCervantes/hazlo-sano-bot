@@ -535,6 +535,8 @@ for m in client.models.list():
 ## TODO / Pending Enhancements
 
 - [ ] **Security**: Implement `X-Hub-Signature-256` payload validation for the WhatsApp webhook endpoint (`/api/v1/whatsapp/webhook`) to match the Facebook Messenger security standard.
+- [ ] **Security (urgente)**: Revocar el token del bot de Telegram en @BotFather (`/revoke`) y actualizar `TELEGRAM_BOT_TOKEN` en el despliegue. Quedó expuesto en los logs de producción del 2026-10-20 porque `httpx` registra la URL completa (`/bot<token>/...`).
+- [ ] **Security**: Subir el logger `httpx` a `WARNING` para que el token de Telegram no vuelva a aparecer en los logs.
 
 ## Configuración de Telegram
 
