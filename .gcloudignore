@@ -1,0 +1,8 @@
+# Qué NO se sube a Cloud Build con `gcloud builds submit`.
+# Sin este archivo gcloud solo usa .gitignore, y los .env.* versionados se subirían al bucket.
+#!include:.gitignore
+.git
+.env
+.env.*
+tests/
+features/
