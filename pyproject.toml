@@ -42,6 +42,7 @@ markers = [
     # roadmap usa para decir qué entrega cubre cada escenario.
     "slice-1: Scenarios delivered by the first slice",
     "slice-1b: Scenarios delivered by the current slice",
+    "slice-2: Scenarios delivered by the second slice",
 ]
 
 [tool.ruff]

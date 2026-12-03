@@ -73,8 +73,20 @@ class PromptProvider(ABC):
         pass
 
 
+class EmbeddingUnavailableError(Exception):
+    """El servicio de embeddings no pudo contestar (cuota agotada, red, proveedor caído).
+
+    Se lanza en vez de devolver un vector de ceros: un vector de ceros no se parece a nada, así que
+    la búsqueda volvía vacía y el bot decía «no encontré productos» teniéndolos.
+    """
+
+
 class EmbeddingService(ABC):
     @abstractmethod
     async def generate_embedding(self, text: str) -> list[float]:
-        """Generate a semantic embedding for the given text."""
+        """Generate a semantic embedding for the given text.
+
+        Raises:
+            EmbeddingUnavailableError: si el proveedor no puede generarlo.
+        """
         pass

@@ -56,13 +56,16 @@ async def handle_message(
                 raise HTTPException(status_code=403, detail="Invalid signature")
 
         data = await request.json()
-        incoming = _parser.parse(data)
-        if incoming is None:
+        messages = _parser.parse_all(data)
+        if not messages:
             logger.debug("Ignoring non-message Facebook event")
             return Response(content="EVENT_RECEIVED", status_code=200, media_type="text/plain")
 
-        logger.info("Received Facebook message, scheduling background task")
-        background_tasks.add_task(message_use_cases.handle, incoming)
+        # Las tareas de fondo corren una tras otra en el orden en que se agregan: la imagen se
+        # atiende antes que el texto que llegó con ella.
+        logger.info("Received %d Facebook message(s), scheduling background tasks", len(messages))
+        for incoming in messages:
+            background_tasks.add_task(message_use_cases.handle, incoming)
         return Response(content="EVENT_RECEIVED", status_code=200, media_type="text/plain")
     except Exception as e:
         logger.error("Error receiving Facebook webhook payload: %s", e)

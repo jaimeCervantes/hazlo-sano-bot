@@ -96,6 +96,9 @@ class SessionResolver:
                 ],
                 "has_location": user.last_latitude is not None,
             }
+            if msg.image_urls:
+                # La captura de una publicación dice qué producto quiere quien escribe «¿tiene?».
+                context["image_urls"] = list(msg.image_urls)
             logger.info("Context: %s", context)
             intent_result = await self.intent_resolver.resolve(msg.text, context)
             logger.info("Resolved intent: %s (confidence: %.2f)", intent_result.intent, intent_result.confidence)

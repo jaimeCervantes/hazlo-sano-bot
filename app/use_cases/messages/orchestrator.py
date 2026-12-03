@@ -26,6 +26,20 @@ _PILLAR_INTENTS = [
     "Emotional and psychological health",
 ]
 
+# Lo que se pregunta si el modelo marcó `needs_product_name` sin redactar la pregunta.
+_ASK_PRODUCT_NAME = "¿Qué producto buscas? Dime su nombre o mándame una foto y te digo si lo tenemos."
+
+
+def needs_product_name(intent_result: Any) -> bool:
+    """Si el modelo dijo que la persona pide un producto sin nombrarlo.
+
+    Tiene que ser exactamente `True`: el campo llega de un JSON generado y una cadena como "false"
+    no puede bastar para dejar de buscar.
+    """
+    entities = getattr(intent_result, "entities", None)
+    return isinstance(entities, dict) and entities.get("needs_product_name") is True
+
+
 # El «sí» a la pregunta de cierre del consejo (`CONFIRMATION_INTENT`) y cuánto vive la oferta
 # que lo espera (`OFFER_TTL`) viven en `offer.py`: `session.py` reconoce el mismo sí y tiene
 # que medir la misma ventana, así que el valor no puede estar escrito en dos sitios.
@@ -78,10 +92,11 @@ class MessageUseCases:
         # 2. Persist incoming message
         incoming = message_models.MessageBase(
             user_id=user.id,
-            type=message_models.MessageType.TEXT,
-            content=msg.text,
+            type=message_models.MessageType.IMAGE if msg.image_urls else message_models.MessageType.TEXT,
+            content=msg.text or ("[imagen]" if msg.image_urls else ""),
             direction=message_models.MessageDirection.INCOMING,
             channel=msg.channel,
+            metadata={"image_urls": msg.image_urls} if msg.image_urls else None,
             external_message_id=msg.external_message_id,
         )
         await self.message_repo.create(incoming)
@@ -137,7 +152,13 @@ class MessageUseCases:
             query = search_terms(intent_result.entities) if intent_result else None
             query = query or msg.text
 
-            if seeks_product:
+            if needs_product_name(intent_result) and not is_more_request:
+                # Pide un producto sin decir cuál («¿tiene disponible?») y ni la imagen ni la
+                # conversación lo aclaran. Buscar con términos inventados mandaba productos al azar
+                # (2026-10-29: Green Cleans a quien preguntaba por pan de muerto): se pregunta.
+                await self.responder.send_message(msg, user, response_text or _ASK_PRODUCT_NAME)
+
+            elif seeks_product:
                 # Pide un producto/artículo concreto (o está paginando el catálogo): responde solo
                 # con productos, sin consejo ni práctica de por medio. Anteponer eso a quien ya sabe
                 # qué quiere es ruido, no ayuda.

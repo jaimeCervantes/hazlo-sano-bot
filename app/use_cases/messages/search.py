@@ -5,7 +5,12 @@ from typing import Any
 from app.domain.ports import repositories, services
 from app.infrastructure.db.models import recommendation as recommendation_models
 
+from .keywords import search_keywords
+
 logger = logging.getLogger(__name__)
+
+# Candidatos por palabra en la búsqueda literal de respaldo.
+_KEYWORD_POOL_SIZE = 20
 
 # Más largo que esto ya no son términos: es prosa.
 #
@@ -78,7 +83,14 @@ class ProductSearcher:
         full_search_text = f"{search_query}. {intent_name}"
 
         logger.info("Performing rich semantic search: %s", full_search_text)
-        rich_query_embedding = await self.embedding_service.generate_embedding(full_search_text)
+        try:
+            rich_query_embedding = await self.embedding_service.generate_embedding(full_search_text)
+        except services.EmbeddingUnavailableError as error:
+            logger.warning("Embeddings unavailable (%s); falling back to keyword search", error)
+            recommended_products = await self._search_by_keywords(
+                search_query, limit=settings.RECOMMENDATION_FINAL_LIMIT, exclude_ids=exclude_ids
+            )
+            return await self._record(recommended_products, query, intent_name, user, current_session)
 
         recommended_products = []
         if user.last_latitude is not None and user.last_longitude is not None:
@@ -103,6 +115,38 @@ class ProductSearcher:
                 exclude_ids=exclude_ids,
             )
 
+        return await self._record(recommended_products, query, intent_name, user, current_session)
+
+    async def _search_by_keywords(self, text: str, limit: int, exclude_ids: list[uuid.UUID]) -> list[Any]:
+        """Las publicaciones que contienen más palabras del mensaje, de más a menos.
+
+        Una consulta literal por palabra (el repositorio ya sabe buscar texto) y se cuenta en cuántas
+        aparece cada publicación: «pan de masa madre» deja arriba lo que tiene las tres palabras.
+        Una palabra en el título vale el doble que en la descripción: con el catálogo real, una miel
+        cuya descripción decía «pan» y «madre» empataba con los panes de masa madre.
+        """
+        excluded = set(exclude_ids)
+        hits: dict[Any, int] = {}
+        products: dict[Any, Any] = {}
+        for word in search_keywords(text):
+            for product in await self.product_repo.search_by_text(word, limit=_KEYWORD_POOL_SIZE):
+                if product.id in excluded:
+                    continue
+                products[product.id] = product
+                in_title = word in (product.name or "").lower()
+                hits[product.id] = hits.get(product.id, 0) + (2 if in_title else 1)
+
+        ranked = sorted(hits, key=lambda product_id: hits[product_id], reverse=True)
+        return [products[product_id] for product_id in ranked[:limit]]
+
+    async def _record(
+        self,
+        recommended_products: list[Any],
+        query: str,
+        intent_name: str,
+        user: Any,
+        current_session: recommendation_models.ProductRecommendation | None,
+    ) -> tuple[list[Any], recommendation_models.ProductRecommendation | None]:
         new_ids = [p.id for p in recommended_products]
 
         if current_session:
