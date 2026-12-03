@@ -1,9 +1,8 @@
 import logging
-import traceback
 
 from google import genai
 
-from app.domain.ports.services import EmbeddingService
+from app.domain.ports.services import EmbeddingService, EmbeddingUnavailableError
 
 logger = logging.getLogger(__name__)
 
@@ -22,7 +21,7 @@ class GeminiEmbeddingService(EmbeddingService):
             )
             return response.embeddings[0].values
         except Exception as e:
-            logger.error(f"Failed to generate embedding: {e}")
-            traceback.print_exc()
-            # Return zero vector if it fails as fallback (or handle otherwise)
-            return [0.0] * 768
+            # Antes se devolvía un vector de ceros. No se parece a nada, así que la búsqueda volvía
+            # vacía sin avisar (2026-11-13: cuota agotada y «no encontré» con seis panes en catálogo).
+            logger.error("Failed to generate embedding: %s", e)
+            raise EmbeddingUnavailableError(str(e)) from e
