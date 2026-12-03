@@ -1,8 +1,7 @@
 # Telegram: fotos y álbumes como en Messenger
 
-> **Estado:** los tres slices implementados en `feat/telegram-imagenes`, sin commit ni despliegue
-> (2026-12-03). Escenarios en `features/telegram_imagenes.feature`; bitácora en
-> `telegram-imagenes-bitacora.md`.
+> **Estado:** desplegado en `v0.1.99` (2026-12-03), revisión `whatsapp-bot-00108-xzb`.
+> Escenarios en `features/telegram_imagenes.feature`; bitácora en `telegram-imagenes-bitacora.md`.
 
 ## Contexto
 

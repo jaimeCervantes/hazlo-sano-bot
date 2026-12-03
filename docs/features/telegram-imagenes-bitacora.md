@@ -229,3 +229,18 @@ Telegram atiende fotos y álbumes como Messenger:
    seguridad del README y actualizar la versión de la imagen.
 2. Probar en Telegram: una foto sola, una foto con texto y un álbum de 3.
 3. Considerar rotar el token de Telegram: ya salió en registros anteriores a este cambio.
+
+## 2026-12-03 — Cierre: desplegado en `v0.1.99`
+
+- Commits en `main`: `156695d fix(logging)` y `2c68c0d feat(telegram)`.
+- Imagen `v0.1.99` construida en Cloud Build, digest
+  `sha256:6e9cd590ebe7a0c78fa1a762b41a1ed2c9d27c4f00a7866af8e78e8481c0238c`.
+- Revisión `whatsapp-bot-00108-xzb` con el 100 % del tráfico, las mismas 22 variables, HTTP 200,
+  arranque completo y cero errores en sus registros.
+- Volver atrás:
+  `gcloud run services update-traffic whatsapp-bot --region northamerica-south1 --to-revisions whatsapp-bot-00107-jqq=100`.
+- README: versión `v0.1.99` y marcado como hecho el pendiente de `httpx`. Sigue abierto el de
+  revocar el token, que se expuso en los registros del 2026-10-20.
+
+**Señal de valor pendiente:** probar en Telegram una foto sola, una foto con texto y un álbum de
+3, y revisar en `messages` que cada uno tenga una sola respuesta y `metadata.image_refs`.
