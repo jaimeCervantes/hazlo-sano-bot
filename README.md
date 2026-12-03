@@ -381,7 +381,7 @@ la tabla `prompts`**, no el texto por defecto del código. El nombre de la fila 
 Elige la versión nueva (incrementa la última, mira la que hay en este README) y constrúyela:
 
 ```powershell
-$env:IMAGE_TAG="v0.1.97"; docker-compose -f docker-compose.prod.yml build
+$env:IMAGE_TAG="v0.1.98"; docker-compose -f docker-compose.prod.yml build
 ```
 
 ## 2. Revisar la imagen antes de subirla
@@ -491,7 +491,7 @@ para que la próxima persona sepa de qué número partir.
 ## Alternativa: construir en GCP (Cloud Build)
 
 Si no tienes Docker Desktop corriendo, la imagen se puede construir en los servidores de Google.
-Así se desplegó `v0.1.97`. Sustituye los pasos 1 a 3 por esto y sigue desde el paso 4.
+Así se desplegó `v0.1.98`. Sustituye los pasos 1 a 3 por esto y sigue desde el paso 4.
 
 Antes de enviar nada, revisa qué se va a subir. `gcloud` sube el directorio a un bucket de GCS,
 y lo que sube lo decide `.gcloudignore`, no `.dockerignore`. El `.gcloudignore` del repo
@@ -513,7 +513,7 @@ en la imagen.
 ## Ejecutar la imagen de producción en local
 
 ```powershell
-$env:IMAGE_TAG="v0.1.97"; docker-compose -f docker-compose.prod.yml up
+$env:IMAGE_TAG="v0.1.98"; docker-compose -f docker-compose.prod.yml up
 ```
 
 ## Testing
