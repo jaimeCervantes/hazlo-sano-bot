@@ -8,7 +8,9 @@ import uuid
 from datetime import datetime
 from typing import Any
 
+import httpx
 from google import genai
+from google.genai import types
 
 from app.domain.models.ai_log import AiTrainingLog
 from app.domain.models.intent import IntentResult
@@ -48,6 +50,40 @@ def _parse_first_json_object(raw: str) -> dict[str, Any]:
     return response_json
 
 
+# Las imágenes de un mensaje: la captura de una publicación cabe de sobra en estos límites.
+_MAX_IMAGES = 3
+_MAX_IMAGE_BYTES = 5 * 1024 * 1024
+_IMAGE_TIMEOUT_S = 10.0
+
+
+async def _download_image(url: str) -> tuple[bytes, str] | None:
+    """Bytes y tipo de la imagen, o None si no se pudo bajar (enlace caducado, red, no es imagen)."""
+    try:
+        async with httpx.AsyncClient(timeout=_IMAGE_TIMEOUT_S, follow_redirects=True) as client:
+            response = await client.get(url)
+            response.raise_for_status()
+    except httpx.HTTPError as error:
+        logger.warning("Could not download image for Gemini: %s", error)
+        return None
+
+    mime_type = response.headers.get("content-type", "").split(";")[0].strip()
+    if not mime_type.startswith("image/") or len(response.content) > _MAX_IMAGE_BYTES:
+        logger.warning("Skipping attachment (type=%r, %d bytes)", mime_type, len(response.content))
+        return None
+    return response.content, mime_type
+
+
+async def _with_images(prompt: str, image_urls: list[str]) -> str | list[Any]:
+    """El prompt solo o, si hay imágenes que se pudieron bajar, el prompt seguido de ellas."""
+    parts: list[Any] = []
+    for url in image_urls[:_MAX_IMAGES]:
+        downloaded = await _download_image(url)
+        if downloaded:
+            data, mime_type = downloaded
+            parts.append(types.Part.from_bytes(data=data, mime_type=mime_type))
+    return [prompt, *parts] if parts else prompt
+
+
 # El mismo default que `Settings.GEMINI_MODEL`. `lite`, no `live`: los modelos Live solo
 # hablan por WebSocket y rechazan el `generate_content` de abajo con un 400.
 DEFAULT_MODEL = "gemini-3.1-flash-lite-preview"
@@ -76,7 +112,7 @@ class GeminiIntentResolver(IntentResolver):
         try:
             response = await self.client.aio.models.generate_content(
                 model=self.model_name,
-                contents=prompt,
+                contents=await _with_images(prompt, (context or {}).get("image_urls") or []),
                 config={
                     "response_mime_type": "application/json",
                 },

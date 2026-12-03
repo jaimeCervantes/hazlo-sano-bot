@@ -60,3 +60,5 @@ class IncomingMessage(BaseModel):
     longitude: float | None = None
     is_inline_query: bool = False
     inline_query_id: str | None = None
+    # Imágenes adjuntas (p. ej. la captura de una publicación). Con imagen y sin texto, `text` es "".
+    image_urls: list[str] = []

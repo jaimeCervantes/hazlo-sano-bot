@@ -4,40 +4,62 @@ Converts a raw Facebook Messenger API webhook payload into the platform-agnostic
 IncomingMessage domain model consumed by MessageUseCases.handle().
 """
 
+from typing import Any
+
 from app.domain.models.message import IncomingMessage, MessageChannel
 
 
 class FacebookPayloadParser:
-    """Parses a Facebook Messenger API webhook POST body into an IncomingMessage."""
+    """Parses a Facebook Messenger API webhook POST body into IncomingMessages."""
+
+    def parse_all(self, data: dict) -> list[IncomingMessage]:
+        """Todos los mensajes del aviso, en orden.
+
+        Facebook agrupa eventos: varias `entry` y varios `messaging` por entrada. Leer solo el
+        primero perdía, por ejemplo, el texto que llega pegado a una imagen.
+        """
+        if data.get("object") != "page":
+            return []
+
+        messages = []
+        for entry in data.get("entry") or []:
+            for event in entry.get("messaging") or []:
+                parsed = self._parse_event(event)
+                if parsed is not None:
+                    messages.append(parsed)
+        return messages
 
     def parse(self, data: dict) -> IncomingMessage | None:
-        """Return an IncomingMessage, or None if the payload has no user message
-        (e.g. it is a delivery receipt or non-text event).
-        """
-        try:
-            if data.get("object") != "page":
-                return None
+        """El primer mensaje del aviso, o None si no trae ninguno."""
+        messages = self.parse_all(data)
+        return messages[0] if messages else None
 
-            entry = data["entry"][0]
-            messaging_event = entry["messaging"][0]
-
-            if "message" not in messaging_event:
-                return None
-
-            message_data = messaging_event["message"]
-            if "text" not in message_data:
-                return None
-
-            sender_id = messaging_event["sender"]["id"]
-            text = message_data["text"]
-            message_id = message_data["mid"]
-
-            return IncomingMessage(
-                channel=MessageChannel.MESSENGER,
-                sender_id=sender_id,
-                sender_name="Facebook User",  # FB doesn't send name in basic webhook
-                text=text,
-                external_message_id=message_id,
-            )
-        except (KeyError, IndexError):
+    @staticmethod
+    def _parse_event(event: dict[str, Any]) -> IncomingMessage | None:
+        message_data = event.get("message")
+        if not isinstance(message_data, dict) or message_data.get("is_echo"):
             return None
+
+        text = message_data.get("text") or ""
+        image_urls = [
+            attachment["payload"]["url"]
+            for attachment in message_data.get("attachments") or []
+            if attachment.get("type") == "image" and (attachment.get("payload") or {}).get("url")
+        ]
+        if not text and not image_urls:
+            return None
+
+        try:
+            sender_id = event["sender"]["id"]
+            message_id = message_data["mid"]
+        except (KeyError, TypeError):
+            return None
+
+        return IncomingMessage(
+            channel=MessageChannel.MESSENGER,
+            sender_id=sender_id,
+            sender_name="Facebook User",  # FB doesn't send name in basic webhook
+            text=text,
+            external_message_id=message_id,
+            image_urls=image_urls,
+        )
