@@ -381,7 +381,7 @@ la tabla `prompts`**, no el texto por defecto del código. El nombre de la fila 
 Elige la versión nueva (incrementa la última, mira la que hay en este README) y constrúyela:
 
 ```powershell
-$env:IMAGE_TAG="v0.1.98"; docker-compose -f docker-compose.prod.yml build
+$env:IMAGE_TAG="v0.1.99"; docker-compose -f docker-compose.prod.yml build
 ```
 
 ## 2. Revisar la imagen antes de subirla
@@ -491,7 +491,7 @@ para que la próxima persona sepa de qué número partir.
 ## Alternativa: construir en GCP (Cloud Build)
 
 Si no tienes Docker Desktop corriendo, la imagen se puede construir en los servidores de Google.
-Así se desplegó `v0.1.98`. Sustituye los pasos 1 a 3 por esto y sigue desde el paso 4.
+Así se desplegó `v0.1.99`. Sustituye los pasos 1 a 3 por esto y sigue desde el paso 4.
 
 Antes de enviar nada, revisa qué se va a subir. `gcloud` sube el directorio a un bucket de GCS,
 y lo que sube lo decide `.gcloudignore`, no `.dockerignore`. El `.gcloudignore` del repo
@@ -513,7 +513,7 @@ en la imagen.
 ## Ejecutar la imagen de producción en local
 
 ```powershell
-$env:IMAGE_TAG="v0.1.98"; docker-compose -f docker-compose.prod.yml up
+$env:IMAGE_TAG="v0.1.99"; docker-compose -f docker-compose.prod.yml up
 ```
 
 ## Testing
@@ -568,7 +568,7 @@ for m in client.models.list():
 - [ ] **Security**: Implement `X-Hub-Signature-256` payload validation for the WhatsApp webhook endpoint (`/api/v1/whatsapp/webhook`) to match the Facebook Messenger security standard.
 - [ ] **Security (urgente)**: Revocar el token del bot de Telegram en @BotFather (`/revoke`) y actualizar `TELEGRAM_BOT_TOKEN` en el despliegue. Quedó expuesto en los logs de producción del 2026-10-20 porque `httpx` registra la URL completa (`/bot<token>/...`).
 - [ ] **Deploy**: En cada arranque, el `CMD` del `Dockerfile` (`uv run uvicorn ...`) vuelve a sincronizar e instala las dependencias de desarrollo (ruff, pygments, etc.), que `uv sync --no-dev` había dejado fuera. Eso alarga el arranque y lo hace depender de la red; el 2026-10-20 llegó a tumbar un despliegue por timeout. Arreglo probable: `uv run --no-sync` o llamar directamente a `/app/.venv/bin/uvicorn`.
-- [ ] **Security**: Subir el logger `httpx` a `WARNING` para que el token de Telegram no vuelva a aparecer en los logs.
+- [x] **Security**: Subir el logger `httpx` a `WARNING` para que el token de Telegram no vuelva a aparecer en los logs. Hecho en `v0.1.99` (2026-12-03).
 
 ## Configuración de Telegram
 
