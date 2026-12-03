@@ -1,7 +1,7 @@
 # Messenger: imágenes, preguntas sin producto y búsqueda sin Gemini
 
-> **Estado:** slices 1 y 2 implementados en la rama `fix/messenger-adjuntos` (2026-11-14), sin
-> desplegar. Detalle en `messenger-adjuntos-bitacora.md`.
+> **Estado:** slices 1 y 2 implementados (2026-11-14) y desplegados el 2026-12-03 en `v0.1.98`
+> (revisión `whatsapp-bot-00107-jqq`). Detalle en `messenger-adjuntos-bitacora.md`.
 
 ## Contexto
 
