@@ -99,17 +99,25 @@ class TelegramPayloadParser:
                         longitude=float(lng),
                     )
 
-            # ── Text messages ────────────────────────────────────────
-            text = message.get("text")
-            if not text:
+            # ── Text and photo messages ──────────────────────────────
+            # Lo escrito junto a una foto viene en `caption`. `photo` trae la misma foto en varios
+            # tamaños, de menor a mayor; se guarda el `file_id` del mayor, nunca su enlace (lleva el token).
+            text = message.get("text") or message.get("caption") or ""
+            photo_sizes = message.get("photo") or []
+            image_refs = [photo_sizes[-1]["file_id"]] if photo_sizes else []
+            if not text and not image_refs:
                 return None
 
+            # Cada foto de un álbum llega en su propio aviso, y Telegram pone el texto en una sola. El
+            # endpoint las junta por `album_id` para contestar una vez.
             return IncomingMessage(
                 channel=MessageChannel.TELEGRAM,
                 sender_id=sender_id,
                 sender_name=sender_name,
                 text=text,
                 external_message_id=str(message_id),
+                image_refs=image_refs,
+                album_id=message.get("media_group_id"),
             )
 
         except Exception as e:

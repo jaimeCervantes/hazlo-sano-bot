@@ -44,7 +44,7 @@ def test_an_image_without_text_is_kept_with_its_urls() -> None:
     [message] = FacebookPayloadParser().parse_all(data)
 
     assert message.text == ""
-    assert message.image_urls == ["https://cdn/1.jpg", "https://cdn/2.jpg"]
+    assert message.image_refs == ["https://cdn/1.jpg", "https://cdn/2.jpg"]
 
 
 def test_text_with_image_keeps_both() -> None:
@@ -55,7 +55,7 @@ def test_text_with_image_keeps_both() -> None:
     [message] = FacebookPayloadParser().parse_all(data)
 
     assert message.text == "¿tiene?"
-    assert message.image_urls == ["https://cdn/1.jpg"]
+    assert message.image_refs == ["https://cdn/1.jpg"]
 
 
 def test_events_without_a_usable_message_are_skipped() -> None:

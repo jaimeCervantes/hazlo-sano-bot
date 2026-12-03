@@ -8,14 +8,13 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-import httpx
 from google import genai
 from google.genai import types
 
 from app.domain.models.ai_log import AiTrainingLog
 from app.domain.models.intent import IntentResult
 from app.domain.ports.repositories import AiTrainingLogRepository
-from app.domain.ports.services import IntentResolver, PromptProvider
+from app.domain.ports.services import ImageFetcher, IntentResolver, PromptProvider
 from app.infrastructure.intents_dicts import _DEFAULT_RESPONSE, _INTENT_KEYWORDS, _INTENT_RESPONSES
 
 logger = logging.getLogger(__name__)
@@ -50,34 +49,21 @@ def _parse_first_json_object(raw: str) -> dict[str, Any]:
     return response_json
 
 
-# Las imágenes de un mensaje: la captura de una publicación cabe de sobra en estos límites.
+# Cuántas imágenes de un mensaje mira el modelo.
 _MAX_IMAGES = 3
-_MAX_IMAGE_BYTES = 5 * 1024 * 1024
-_IMAGE_TIMEOUT_S = 10.0
 
 
-async def _download_image(url: str) -> tuple[bytes, str] | None:
-    """Bytes y tipo de la imagen, o None si no se pudo bajar (enlace caducado, red, no es imagen)."""
-    try:
-        async with httpx.AsyncClient(timeout=_IMAGE_TIMEOUT_S, follow_redirects=True) as client:
-            response = await client.get(url)
-            response.raise_for_status()
-    except httpx.HTTPError as error:
-        logger.warning("Could not download image for Gemini: %s", error)
-        return None
-
-    mime_type = response.headers.get("content-type", "").split(";")[0].strip()
-    if not mime_type.startswith("image/") or len(response.content) > _MAX_IMAGE_BYTES:
-        logger.warning("Skipping attachment (type=%r, %d bytes)", mime_type, len(response.content))
-        return None
-    return response.content, mime_type
-
-
-async def _with_images(prompt: str, image_urls: list[str]) -> str | list[Any]:
+async def _with_images(prompt: str, image_refs: list[str], fetcher: ImageFetcher | None) -> str | list[Any]:
     """El prompt solo o, si hay imágenes que se pudieron bajar, el prompt seguido de ellas."""
+    if not image_refs:
+        return prompt
+    if fetcher is None:
+        logger.warning("%d image(s) attached but this channel has no image fetcher", len(image_refs))
+        return prompt
+
     parts: list[Any] = []
-    for url in image_urls[:_MAX_IMAGES]:
-        downloaded = await _download_image(url)
+    for ref in image_refs[:_MAX_IMAGES]:
+        downloaded = await fetcher.fetch(ref)
         if downloaded:
             data, mime_type = downloaded
             parts.append(types.Part.from_bytes(data=data, mime_type=mime_type))
@@ -96,11 +82,14 @@ class GeminiIntentResolver(IntentResolver):
         prompt_provider: PromptProvider,
         ai_training_log_repo: AiTrainingLogRepository,
         model: str | None = None,
+        image_fetcher: ImageFetcher | None = None,
     ):
         self.client = genai.Client(api_key=api_key)
         self.prompt_provider = prompt_provider
         self.ai_training_log_repo = ai_training_log_repo
         self.model_name = model or DEFAULT_MODEL
+        # Cada canal baja sus imágenes a su manera; sin descargador, el modelo solo recibe el texto.
+        self.image_fetcher = image_fetcher
 
     async def resolve(self, text: str, context: dict[str, Any] | None = None) -> IntentResult:
         start_time = time.time()
@@ -112,7 +101,7 @@ class GeminiIntentResolver(IntentResolver):
         try:
             response = await self.client.aio.models.generate_content(
                 model=self.model_name,
-                contents=await _with_images(prompt, (context or {}).get("image_urls") or []),
+                contents=await _with_images(prompt, (context or {}).get("image_refs") or [], self.image_fetcher),
                 config={
                     "response_mime_type": "application/json",
                 },

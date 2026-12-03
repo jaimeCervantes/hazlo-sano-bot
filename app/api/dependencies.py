@@ -6,6 +6,7 @@ from app.domain.ports import repositories, services
 from app.infrastructure.clients.embeddings import GeminiEmbeddingService
 from app.infrastructure.clients.facebook import FacebookClient
 from app.infrastructure.clients.gemini import GeminiIntentResolver, StubIntentResolver
+from app.infrastructure.clients.images import HttpImageFetcher, TelegramImageFetcher
 from app.infrastructure.clients.prompts.hazlo_sano import HazloSanoPromptProvider
 from app.infrastructure.clients.prompts.telegram import TelegramPromptProvider
 from app.infrastructure.clients.telegram import TelegramClient
@@ -21,7 +22,15 @@ from app.infrastructure.db.repositories.prompt import PostgresPromptRepository
 from app.infrastructure.db.repositories.recommendation import PostgresRecommendationRepository
 from app.infrastructure.db.repositories.user import PostgresUserRepository
 from app.use_cases.messages import MessageUseCases
+from app.use_cases.messages.albums import AlbumCollector
 from app.use_cases.products import ProductUseCases
+
+# Una sola espera por proceso: las fotos de un álbum llegan en peticiones distintas.
+_telegram_albums = AlbumCollector()
+
+
+def get_telegram_albums() -> AlbumCollector:
+    return _telegram_albums
 
 
 async def get_user_repository(session: AsyncSession = Depends(get_db)) -> repositories.UserRepository:
@@ -90,7 +99,10 @@ async def get_telegram_prompt_provider(
 
 
 async def _get_intent_resolver(
-    settings: Settings, ai_log_repo: repositories.AiTrainingLogRepository, prompt_provider: services.PromptProvider
+    settings: Settings,
+    ai_log_repo: repositories.AiTrainingLogRepository,
+    prompt_provider: services.PromptProvider,
+    image_fetcher: services.ImageFetcher | None = None,
 ) -> services.IntentResolver:
     if settings.GEMINI_API_KEY and settings.GEMINI_MODEL:
         return GeminiIntentResolver(
@@ -98,6 +110,7 @@ async def _get_intent_resolver(
             prompt_provider=prompt_provider,
             ai_training_log_repo=ai_log_repo,
             model=settings.GEMINI_MODEL,
+            image_fetcher=image_fetcher,
         )
     return StubIntentResolver()
 
@@ -107,6 +120,7 @@ async def get_whatsapp_intent_resolver(
     ai_log_repo=Depends(get_ai_log_repository),
     prompt_provider=Depends(get_whatsapp_prompt_provider),
 ) -> services.IntentResolver:
+    # El parser de WhatsApp todavía no lee imágenes: no hay nada que bajar.
     return await _get_intent_resolver(settings, ai_log_repo, prompt_provider)
 
 
@@ -115,7 +129,8 @@ async def get_telegram_intent_resolver(
     ai_log_repo=Depends(get_ai_log_repository),
     prompt_provider=Depends(get_telegram_prompt_provider),
 ) -> services.IntentResolver:
-    return await _get_intent_resolver(settings, ai_log_repo, prompt_provider)
+    fetcher = TelegramImageFetcher(settings.TELEGRAM_BOT_TOKEN) if settings.TELEGRAM_BOT_TOKEN else None
+    return await _get_intent_resolver(settings, ai_log_repo, prompt_provider, fetcher)
 
 
 async def get_facebook_intent_resolver(
@@ -123,7 +138,7 @@ async def get_facebook_intent_resolver(
     ai_log_repo=Depends(get_ai_log_repository),
     prompt_provider=Depends(get_whatsapp_prompt_provider),  # Default to WhatsApp for now
 ) -> services.IntentResolver:
-    return await _get_intent_resolver(settings, ai_log_repo, prompt_provider)
+    return await _get_intent_resolver(settings, ai_log_repo, prompt_provider, HttpImageFetcher())
 
 
 async def get_embedding_service(settings=Depends(get_settings)) -> services.EmbeddingService:

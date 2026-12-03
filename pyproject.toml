@@ -43,6 +43,7 @@ markers = [
     "slice-1: Scenarios delivered by the first slice",
     "slice-1b: Scenarios delivered by the current slice",
     "slice-2: Scenarios delivered by the second slice",
+    "slice-3: Scenarios delivered by the third slice",
 ]
 
 [tool.ruff]

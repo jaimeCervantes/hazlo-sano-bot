@@ -2,6 +2,7 @@ from typing import Any
 
 from app.domain.ports.repositories import PromptRepository
 from app.domain.ports.services import PromptProvider
+from app.infrastructure.clients.prompts.rules import code_rules
 
 
 class TelegramPromptProvider(PromptProvider):
@@ -111,6 +112,7 @@ class TelegramPromptProvider(PromptProvider):
 
         return f"""
         {system_instructions}
+        {code_rules(context)}
 
         **User Context:**
         * **User Name:** {user_name}

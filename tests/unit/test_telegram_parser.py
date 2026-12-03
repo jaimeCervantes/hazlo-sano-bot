@@ -88,3 +88,78 @@ def test_parse_telegram_location_message():
     assert msg.latitude == pytest.approx(19.4326)
     assert msg.longitude == pytest.approx(-99.1332)
     assert msg.external_message_id == "456"
+
+
+def test_parse_telegram_photo_caption_is_the_text():
+    """Lo escrito junto a una foto viene en `caption`, no en `text`: antes se perdía el mensaje entero."""
+    payload = {
+        "update_id": 10002,
+        "message": {
+            "message_id": 789,
+            "from": {"id": 555, "is_bot": False, "first_name": "Test"},
+            "chat": {"id": 555, "type": "private"},
+            "date": 1614552000,
+            "photo": [
+                {"file_id": "small", "width": 90, "height": 90},
+                {"file_id": "large", "width": 1280, "height": 1280},
+            ],
+            "caption": "¿tienes pan de masa madre?",
+        },
+    }
+
+    msg = TelegramPayloadParser.parse(payload)
+
+    assert msg is not None
+    assert msg.text == "¿tienes pan de masa madre?"
+    assert msg.external_message_id == "789"
+
+
+def _photo_payload(message_id: int, caption: str | None = None, media_group_id: str | None = None) -> dict:
+    message: dict = {
+        "message_id": message_id,
+        "from": {"id": 555, "is_bot": False, "first_name": "Test"},
+        "chat": {"id": 555, "type": "private"},
+        "date": 1614552000,
+        "photo": [{"file_id": "small", "width": 90, "height": 90}, {"file_id": "large", "width": 1280, "height": 1280}],
+    }
+    if caption is not None:
+        message["caption"] = caption
+    if media_group_id is not None:
+        message["media_group_id"] = media_group_id
+    return {"update_id": 10003, "message": message}
+
+
+def test_parse_telegram_photo_without_caption_carries_the_largest_size():
+    msg = TelegramPayloadParser.parse(_photo_payload(790))
+
+    assert msg is not None
+    assert msg.text == ""
+    assert msg.image_refs == ["large"]
+    assert msg.album_id is None
+
+
+def test_parse_telegram_photo_with_caption_carries_its_image():
+    msg = TelegramPayloadParser.parse(_photo_payload(791, caption="¿tienes este?"))
+
+    assert msg is not None
+    assert msg.text == "¿tienes este?"
+    assert msg.image_refs == ["large"]
+
+
+def test_parse_telegram_album_photo_without_caption_says_which_album_it_belongs_to():
+    """Cada foto de un álbum llega en su propio aviso; el endpoint las junta por `album_id`."""
+    msg = TelegramPayloadParser.parse(_photo_payload(792, media_group_id="album-1"))
+
+    assert msg is not None
+    assert msg.text == ""
+    assert msg.image_refs == ["large"]
+    assert msg.album_id == "album-1"
+
+
+def test_parse_telegram_album_photo_with_caption_is_handled_with_its_image():
+    msg = TelegramPayloadParser.parse(_photo_payload(793, caption="¿tienen estos?", media_group_id="album-1"))
+
+    assert msg is not None
+    assert msg.text == "¿tienen estos?"
+    assert msg.image_refs == ["large"]
+    assert msg.album_id == "album-1"

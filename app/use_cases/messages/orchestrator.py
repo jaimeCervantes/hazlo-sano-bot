@@ -92,11 +92,11 @@ class MessageUseCases:
         # 2. Persist incoming message
         incoming = message_models.MessageBase(
             user_id=user.id,
-            type=message_models.MessageType.IMAGE if msg.image_urls else message_models.MessageType.TEXT,
-            content=msg.text or ("[imagen]" if msg.image_urls else ""),
+            type=message_models.MessageType.IMAGE if msg.image_refs else message_models.MessageType.TEXT,
+            content=msg.text or ("[imagen]" if msg.image_refs else ""),
             direction=message_models.MessageDirection.INCOMING,
             channel=msg.channel,
-            metadata={"image_urls": msg.image_urls} if msg.image_urls else None,
+            metadata={"image_refs": msg.image_refs} if msg.image_refs else None,
             external_message_id=msg.external_message_id,
         )
         await self.message_repo.create(incoming)

@@ -41,12 +41,12 @@ class FacebookPayloadParser:
             return None
 
         text = message_data.get("text") or ""
-        image_urls = [
+        image_refs = [
             attachment["payload"]["url"]
             for attachment in message_data.get("attachments") or []
             if attachment.get("type") == "image" and (attachment.get("payload") or {}).get("url")
         ]
-        if not text and not image_urls:
+        if not text and not image_refs:
             return None
 
         try:
@@ -61,5 +61,5 @@ class FacebookPayloadParser:
             sender_name="Facebook User",  # FB doesn't send name in basic webhook
             text=text,
             external_message_id=message_id,
-            image_urls=image_urls,
+            image_refs=image_refs,
         )

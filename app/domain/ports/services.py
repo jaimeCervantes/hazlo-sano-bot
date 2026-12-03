@@ -61,6 +61,19 @@ class IntentResolver(ABC):
         pass
 
 
+class ImageFetcher(ABC):
+    """Baja la imagen que un canal adjuntó a un mensaje.
+
+    La referencia es lo que el canal entrega y lo único que se guarda o se registra: en Messenger, la
+    URL pública del CDN; en Telegram, el `file_id`, porque su enlace de descarga lleva el token del bot.
+    """
+
+    @abstractmethod
+    async def fetch(self, ref: str) -> tuple[bytes, str] | None:
+        """Bytes y tipo de la imagen, o None si no se pudo bajar. La causa queda en el registro."""
+        pass
+
+
 class PromptProvider(ABC):
     @abstractmethod
     async def get_system_instruction(self) -> str:

@@ -100,7 +100,7 @@ def recibe_mensajes_en_orden(webhook, count: int):
 @then("el primero trae la imagen y no trae texto")
 def primero_trae_imagen(webhook):
     first = webhook["recorder"].handled[0]
-    assert first.image_urls == [IMAGE_URL]
+    assert first.image_refs == [IMAGE_URL]
     assert first.text == ""
 
 
@@ -167,7 +167,7 @@ def world():
     return {"messaging": messaging, "resolver": resolver, "catalog": catalog, "use_cases": use_cases, "n": 0}
 
 
-def _handle(world, text: str, image_urls: list[str] | None = None) -> None:
+def _handle(world, text: str, image_refs: list[str] | None = None) -> None:
     world["n"] += 1
     asyncio.run(
         world["use_cases"].handle(
@@ -177,7 +177,7 @@ def _handle(world, text: str, image_urls: list[str] | None = None) -> None:
                 sender_name="Facebook User",
                 text=text,
                 external_message_id=f"m-{world['n']}",
-                image_urls=image_urls or [],
+                image_refs=image_refs or [],
             )
         )
     )
@@ -206,7 +206,7 @@ def modelo_no_sabe(world, question: str):
 
 @when("manda solo una imagen de una publicación")
 def manda_solo_imagen(world):
-    _handle(world, "", image_urls=[IMAGE_URL])
+    _handle(world, "", image_refs=[IMAGE_URL])
 
 
 @when(parsers.parse('escribe "{text}"'))
@@ -216,7 +216,7 @@ def escribe(world, text: str):
 
 @then("el modelo recibe la imagen junto con el mensaje")
 def modelo_recibe_imagen(world):
-    assert world["resolver"].contexts[-1].get("image_urls") == [IMAGE_URL]
+    assert world["resolver"].contexts[-1].get("image_refs") == [IMAGE_URL]
 
 
 @then(parsers.parse('el bot contesta "{text}"'))
