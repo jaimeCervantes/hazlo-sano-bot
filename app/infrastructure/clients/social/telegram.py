@@ -11,6 +11,7 @@ from app.domain.models.social_post import (
     SocialPost,
 )
 from app.domain.ports.social import SocialPublisherPort
+from app.infrastructure.clients.http_errors import describe_http_error
 
 logger = logging.getLogger(__name__)
 
@@ -57,7 +58,9 @@ class TelegramPublisher(SocialPublisherPort):
                         data={"chat_id": self.chat_id, "caption": caption[:1024]},
                         files={field: (media.path.name, handle)},
                     )
-        except (httpx.HTTPError, OSError, RuntimeError) as exc:
+        except httpx.HTTPError as exc:
+            return PublishResult(network=self.network, status=PublishStatus.FAILED, error=describe_http_error(exc))
+        except (OSError, RuntimeError) as exc:
             return PublishResult(network=self.network, status=PublishStatus.FAILED, error=str(exc))
 
         result = body.get("result", {})
