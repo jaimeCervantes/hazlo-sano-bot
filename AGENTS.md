@@ -103,3 +103,6 @@ Use `uvx`, not `uv add`: the Docker image has no `git`, which a dependency from 
   `Co-Authored-By` or any other AI attribution, also in pull requests.
 - **Working docs**: roadmap in `docs/features/<feature>.md` and log in `docs/features/<feature>-bitacora.md`, in Spanish.
   The log closes with `Recap` and `Próximos pasos (opciones)`.
+
+- **Unattended runs**: allowed: plan label `planear`, approval label `aprobado`, approvers `jaimeCervantes`, runs act as `jaimeCervantes`, branch prefix `claude/`
+
