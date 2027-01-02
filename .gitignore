@@ -106,3 +106,16 @@ tmp/
 # no código. Sólo se versiona el ejemplo.
 posts/*
 !posts/ejemplo.md
+
+# hs-agent-skills: generated skills, do not edit or commit (managed by `hs-agent-skills sync`)
+.agents/skills/fastapi-backend-scaffold/
+.agents/skills/fastapi-bdd-feature/
+.agents/skills/review-behavior-coverage/
+.agents/skills/review-pr/
+.agents/skills/review-silent-failures/
+.claude/skills/fastapi-backend-scaffold/
+.claude/skills/fastapi-bdd-feature/
+.claude/skills/review-behavior-coverage/
+.claude/skills/review-pr/
+.claude/skills/review-silent-failures/
+# end hs-agent-skills

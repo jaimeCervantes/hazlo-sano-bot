@@ -43,6 +43,7 @@ logs/
 # Documentation & AI Agents
 *.md
 .agents/
+.claude/
 .gemini/
 
 # IDE & OS
