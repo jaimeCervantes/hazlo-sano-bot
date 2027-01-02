@@ -197,7 +197,9 @@ class TelegramClient(MessagingService):
                     "parse_mode": "MarkdownV2",
                     "link_preview_options": {"url": image_url, "prefer_large_media": True, "show_above_text": True},
                 },
-                "reply_markup": {"inline_keyboard": [[{"text": "🛒 Ver detalles / Comprar", "url": formatted_product_url}]]},
+                "reply_markup": {
+                    "inline_keyboard": [[{"text": "🛒 Ver detalles / Comprar", "url": formatted_product_url}]]
+                },
             }
             results.append(result)
 
@@ -326,9 +328,7 @@ class TelegramClient(MessagingService):
 
         if product.product_url:
             formatted_url = get_formatted_product_url(product.product_url, settings.PRODUCT_URL_MESSAGE)
-            data["reply_markup"] = {
-                "inline_keyboard": [[{"text": "Ver detalles / Comprar", "url": formatted_url}]]
-            }
+            data["reply_markup"] = {"inline_keyboard": [[{"text": "Ver detalles / Comprar", "url": formatted_url}]]}
 
         logger.debug("Sending Telegram photo message to %s", to)
 
@@ -366,9 +366,7 @@ class TelegramClient(MessagingService):
         # producto igual llega como texto. Antes se devolvía False y el usuario nunca se
         # enteraba de que existía ese producto.
         logger.warning("Falling back to text for product %s", product.name)
-        return await self.send_message(
-            to, f"{product.name}\nPrecio: ${product.price:.2f}\n{product.product_url or ''}"
-        )
+        return await self.send_message(to, f"{product.name}\nPrecio: ${product.price:.2f}\n{product.product_url or ''}")
 
     async def send_options_message(self, to: str, text: str, options: list[dict[str, str]]) -> bool:
         """Send a message with inline buttons in Telegram."""

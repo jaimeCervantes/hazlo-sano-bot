@@ -95,6 +95,9 @@ def golden() -> dict:
 async def test_the_legacy_catalogue_keeps_its_pre_migration_distances(golden: dict) -> None:
     """Cada producto heredado sigue exactamente donde estaba, medido en distancia y no en puesto.
 
+    Los heredados son las propias consultas del golden. Sus listas traen además productos del sitio desde que
+    se recapturó el 2026-09-17; esos no se comparan, porque editarlos o retirarlos es el uso normal del catálogo.
+
     Si esta prueba se pone roja, el mensaje dice qué producto se movió y cuánto. Dos respuestas
     posibles: o alguien editó ese producto —y entonces va a `REINDEXED_SINCE_GOLDEN` con su fecha—,
     o la búsqueda cambió de verdad, que es la regresión que este golden existe para cazar.
@@ -119,7 +122,7 @@ async def test_the_legacy_catalogue_keeps_its_pre_migration_distances(golden: di
 
                 for expected in expected_rows:
                     post_id = expected["id"]
-                    if post_id in REINDEXED_SINCE_GOLDEN:
+                    if post_id not in golden["pools"] or post_id in REINDEXED_SINCE_GOLDEN:
                         continue
 
                     assert post_id in now, (

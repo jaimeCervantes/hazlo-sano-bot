@@ -142,9 +142,7 @@ class PostgresPostProductRepository(repositories.ProductRepository):
         return await self._fetch(f"{PROJECTION} AND p.is_available", {})
 
     async def get_by_id(self, product_id: uuid.UUID) -> domain_models.Product | None:
-        rows = await self._fetch(
-            f"{PROJECTION} AND p.id = :product_id", {"product_id": str(product_id)}
-        )
+        rows = await self._fetch(f"{PROJECTION} AND p.id = :product_id", {"product_id": str(product_id)})
         return rows[0] if rows else None
 
     async def get_by_category(self, category: str) -> list[domain_models.Product]:
@@ -251,9 +249,7 @@ class PostgresPostProductRepository(repositories.ProductRepository):
         threshold: float | None = None,
         exclude_ids: list[uuid.UUID] | None = None,
     ) -> list[domain_models.Product]:
-        return await self._recommend(
-            embedding, pool_size, final_limit, threshold, exclude_ids
-        )
+        return await self._recommend(embedding, pool_size, final_limit, threshold, exclude_ids)
 
     async def search_semantic_near(
         self,
@@ -279,11 +275,8 @@ class PostgresPostProductRepository(repositories.ProductRepository):
 
     async def create(self, product: domain_models.Product) -> domain_models.Product:
         raise NotImplementedError(
-            "El catálogo se publica desde comida-justa (/publicar), que es dueño de `posts`. "
-            "El bot solo lee."
+            "El catálogo se publica desde comida-justa (/publicar), que es dueño de `posts`. El bot solo lee."
         )
 
     async def update(self, product: domain_models.Product) -> domain_models.Product:
-        raise NotImplementedError(
-            "El catálogo se edita desde comida-justa, que es dueño de `posts`. El bot solo lee."
-        )
+        raise NotImplementedError("El catálogo se edita desde comida-justa, que es dueño de `posts`. El bot solo lee.")

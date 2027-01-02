@@ -62,9 +62,7 @@ def upgrade() -> None:
         sa.Column("seller_id", UUID(as_uuid=True), nullable=True),
     )
     op.add_column("posts", sa.Column("external_url", sa.Text(), nullable=True))
-    op.create_foreign_key(
-        "fk_posts_seller_id", "posts", "sellers", ["seller_id"], ["id"]
-    )
+    op.create_foreign_key("fk_posts_seller_id", "posts", "sellers", ["seller_id"], ["id"])
     op.create_index("ix_posts_category", "posts", ["category"], unique=False)
     op.create_index("ix_posts_seller_id", "posts", ["seller_id"], unique=False)
 

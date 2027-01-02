@@ -286,8 +286,7 @@ def upgrade() -> None:
     # Mismo índice y mismo operador que `post_translations`: la consulta usa `<=>`,
     # así que el HNSW tiene que ser `vector_cosine_ops` o no se usa.
     op.execute(
-        f"CREATE INDEX ix_practice_translations_embedding ON {_TRANSLATIONS} "
-        "USING hnsw (embedding vector_cosine_ops)"
+        f"CREATE INDEX ix_practice_translations_embedding ON {_TRANSLATIONS} USING hnsw (embedding vector_cosine_ops)"
     )
 
     op.create_table(

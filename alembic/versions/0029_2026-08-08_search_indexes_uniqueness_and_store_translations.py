@@ -190,10 +190,7 @@ def upgrade() -> None:
     # dos índices sobre la misma columna solo cuestan escrituras.
     op.drop_index("idx_translations_slug", table_name="post_translations")
 
-    op.execute(
-        "CREATE INDEX ix_translations_embedding ON post_translations "
-        "USING hnsw (embedding vector_cosine_ops)"
-    )
+    op.execute("CREATE INDEX ix_translations_embedding ON post_translations USING hnsw (embedding vector_cosine_ops)")
 
     # ── 3. searches ───────────────────────────────────────────────────────────
     op.create_table(

@@ -34,10 +34,7 @@ class _GeminiEmbeddings:
     async def generate_embedding(self, text: str) -> list[float]:
         import httpx
 
-        url = (
-            "https://generativelanguage.googleapis.com/v1beta/models/"
-            "gemini-embedding-001:embedContent"
-        )
+        url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent"
         async with httpx.AsyncClient(timeout=20) as client:
             response = await client.post(
                 url,
