@@ -4,7 +4,6 @@ import asyncio
 import contextlib
 import logging
 import re
-import traceback
 from typing import Any
 
 import httpx
@@ -13,6 +12,7 @@ from app.core.config import get_settings
 from app.domain.models.product_caption import fit_caption
 from app.domain.models.product_url import get_formatted_product_url, resolve_image_url
 from app.domain.ports.services import MessagingService
+from app.infrastructure.clients.http_errors import describe_http_error
 
 logger = logging.getLogger(__name__)
 
@@ -132,6 +132,8 @@ def escape_markdown_v2(text: str) -> str:
 
 
 class TelegramClient(MessagingService):
+    """Ningún registro de aquí lleva el texto de un `httpx.HTTPError` ni su traza: pueden traer el token del bot."""
+
     def __init__(self, bot_token: str):
         self.api_url = f"https://api.telegram.org/bot{bot_token}"
         self.headers = {
@@ -214,7 +216,7 @@ class TelegramClient(MessagingService):
                 response.raise_for_status()
                 return True
             except httpx.HTTPError as e:
-                logger.error("Error answering Telegram inline query %s: %s", inline_query_id, e)
+                logger.error("Error answering Telegram inline query %s: %s", inline_query_id, describe_http_error(e))
                 return False
 
     async def send_message(self, to: str, content: str) -> bool:
@@ -242,11 +244,12 @@ class TelegramClient(MessagingService):
                     response.raise_for_status()
                     return True
                 except httpx.HTTPError as e2:
-                    logger.error("Error sending Telegram message (plain fallback) to %s: %s", to, e2)
+                    logger.error(
+                        "Error sending Telegram message (plain fallback) to %s: %s", to, describe_http_error(e2)
+                    )
                     return False
             except httpx.HTTPError as e:
-                logger.error("Error sending Telegram message to %s: %s", to, e)
-                logger.error(traceback.format_exc())
+                logger.error("Error sending Telegram message to %s: %s", to, describe_http_error(e))
                 return False
 
     async def _send_typing_indicator(self, to: str) -> bool:
@@ -260,7 +263,7 @@ class TelegramClient(MessagingService):
                 # No raise_for_status here to avoid crashing the background loop on a single transient error
                 return response.status_code == 200
             except httpx.HTTPError as e:
-                logger.error("Error sending Telegram typing indicator: %s", e)
+                logger.error("Error sending Telegram typing indicator: %s", describe_http_error(e))
                 return False
 
     async def _keep_typing_alive(self, to: str):
@@ -354,9 +357,9 @@ class TelegramClient(MessagingService):
                     response.raise_for_status()
                     return True
                 except httpx.HTTPError as e2:
-                    logger.error("Error sending Telegram photo (plain fallback): %s", e2)
+                    logger.error("Error sending Telegram photo (plain fallback): %s", describe_http_error(e2))
             except httpx.HTTPError as e:
-                logger.error("Error sending Telegram photo message: %s", e)
+                logger.error("Error sending Telegram photo message: %s", describe_http_error(e))
 
         # Última red: la recomendación vale más que su foto. Si la imagen no se pudo enviar por
         # lo que sea (URL caída, formato que Telegram no acepta, la propia API fallando), el
@@ -388,7 +391,7 @@ class TelegramClient(MessagingService):
                 response.raise_for_status()
                 return True
             except httpx.HTTPError as e:
-                logger.error("Error sending Telegram options message: %s", e)
+                logger.error("Error sending Telegram options message: %s", describe_http_error(e))
                 # Fallback to plain text if MarkdownV2 fails
                 try:
                     plain_data = {"chat_id": to, "text": text, "reply_markup": {"inline_keyboard": keyboard}}
