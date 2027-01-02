@@ -1,141 +1,108 @@
-# Backend instructions
+# HazloSano bot
 
-This repository is a Python 3.12 FastAPI backend. Keep this file focused on persistent repository norms and use the dedicated skills for detailed scaffolding and feature-delivery workflows.
+FastAPI backend of the HazloSano chatbot. It answers people on WhatsApp, Messenger and Telegram, and its scripts
+publish posts to social networks.
 
-## Skill invocation (mandatory)
+- **Runtime shape**: HTTP API that receives webhooks, plus command-line scripts in `scripts/`.
+- **Data ownership**: PostgreSQL database shared with the HazloSano website (`comida-justa`, a sibling repository).
+  The two share the database; the website does not call this API.
 
-Before any repository-changing task, load the relevant skill with the `Skill` tool:
+This file holds only what is true of this repository. How to work lives in the skills.
 
-- `fastapi-backend-scaffold`: project initialization, missing or broken boilerplate, repository restructuring, dependencies, Docker, migrations/test setup, or base folder layout.
-- `fastapi-bdd-feature`: feature, bugfix, endpoint, use-case, domain behavior, query/command behavior, or refactor with behavior impact.
+## Skills
 
-Do not implement until the relevant skill is loaded. For documentation-only or agent-configuration work, no backend skill is required.
+Load the matching skill before any task that changes the repository. Documentation and agent configuration need none.
 
-## Feature alignment gate (mandatory)
+- Setup, structure, dependencies, Docker: `fastapi-backend-scaffold`
+- Features, fixes, refactors and any behavior change: `fastapi-bdd-feature`
+- Reviews: `review-pr`; on demand, `review-silent-failures` and `review-behavior-coverage`
 
-Before implementing a feature or behavior change, ask and capture:
+They are generated from `hs-agent-skills` and git ignores them, so never edit them here. If they are missing, or to
+change the version, run this from the repository root and start a new session:
 
-- `Problem`: the real friction being solved.
-- `Savings`: expected savings in time, money, frustration, risk, or operational load.
-- `Why`: connection to the broader product goal.
+```
+uvx --from "git+https://github.com/jaimeCervantes/hs-agent-skills@0.2.0" hs-agent-skills sync --skill fastapi-backend-scaffold --skill fastapi-bdd-feature --skill review-pr --skill review-silent-failures --skill review-behavior-coverage
+```
 
-Propose the smallest valuable first slice and obtain explicit approval before writing feature code or tests.
+Use `uvx`, not `uv add`: the Docker image has no `git`, which a dependency from a git repository needs.
 
-## Autonomous delivery mode (default)
+## Commands
 
-After alignment, deliver the approved slice end-to-end without stopping for routine per-file or per-command approvals.
+- **Validation gates**:
+  - `uv run pytest --ignore=tests/test_search_golden.py`
+  - `uv run ruff check app tests alembic scripts`
+  - `uv run ruff format --check app tests alembic scripts`
+- **Test setup**: specs in `features/`, steps in `tests/bdd/step_defs/`, unit tests in `tests/unit/`. HTTP is faked with
+  `httpx.MockTransport` or mocks; tests that store data use in-memory SQLite. `tests/features/` and `tests/step_defs/`
+  are legacy: keep them passing and add nothing there.
+- **`@future` scenarios**: bind scenarios one by one with `@scenario`, and leave the `@future` ones unbound. Nothing in
+  `pyproject.toml` deselects them, so `scenarios(...)` on a file that has one breaks the suite.
+- **Configuration** of pytest and ruff goes in `pyproject.toml`. Do not add `pytest.ini` or `requirements*.txt`.
+- **Python**: `.python-version` pins 3.13, the version of the Docker image. The code still supports 3.12.
+- **Never without asking**, because they use the shared database or real accounts:
+  - `tests/test_search_golden.py` and every script in `scripts/` that opens the database, even to read;
+  - `alembic current`, `upgrade`, `downgrade`, `stamp` and `check`. `alembic heads` and `history` only read local files;
+  - `scripts/publish.py`, which publishes to the real social accounts.
 
-- Before coding, create or update `docs/features/<feature>.md` with the slice roadmap, scope, and acceptance criteria, and `features/<feature>.feature` with the planned scenarios.
-- The only approval checkpoints are:
-  1. Problem / Savings / Why plus the proposed first slice.
-  2. The slice roadmap and Gherkin scenarios together.
-- Once checkpoint 2 is approved, write tests first, implement from inner to outer layers, refactor as needed, and run validation to completion.
-- Future scenarios may be coarse and tagged `@future`; do not bind or implement them until their slice is current.
-- After each completed slice, append to `docs/features/<feature>-bitacora.md`. Record objective, decisions and rationale, touched areas, commands, validation results with counts, roadmap deviations, and follow-ups. End with `Recap` and `Proximos pasos (opciones)`.
-- Interrupt only for an irreversible or externally consequential action: destructive changes to data that is not yours, applying or rolling back a migration on a shared database, force-pushing, exposing/rotating secrets, publishing/deploying externally, or a discovery that invalidates the approved scope.
-- Tests, linting, local migration generation, and reversible fixtures are routine. Run them without asking and report the results accurately.
-- If the user requests step-by-step mode, use the per-artifact checkpoints in the feature skill for that task.
+## Structure
 
-## Branching and Git
+- **Package root**: `app/`, at the root of the repository. There is no `src/`: where a skill says `src/<package>/`, read
+  `app/`, and import from `app...`.
+- **Layer folders**:
+  - `app/domain/models/` and `app/domain/ports/`: entities, value objects and interfaces.
+  - `app/use_cases/`: orchestration.
+  - `app/infrastructure/`, the skills' `infra/`: `db/` (SQLAlchemy models and repositories), `clients/` (external
+    services, payload parsers, prompts, social networks) and `content/`.
+  - `app/api/`, the skills' `app/`: `endpoints/`, `routes.py` and `dependencies.py`, where the adapters are wired.
+  - `app/core/`: settings.
+- **Architecture rules**: domain models are Pydantic `BaseModel`s, and that is accepted here. The domain still takes
+  nothing from FastAPI, SQLAlchemy, settings or a concrete client. Three use cases already break the boundary:
+  `messages/search.py` and `messages/session.py` import a SQLAlchemy model, and `messages/orchestrator.py` reads
+  settings. Do not add more; when a slice touches one, improve it within the slice.
+- **Context files**: before changing an area, read its notes in `docs/features/`. Before deploying, read "Production
+  Build y Despliegue" in `README.md`.
 
-- If feature work starts on `main`, create `feat/<feature>` or `fix/<bug>` before the first artifact-changing step. If already on a relevant topic branch, remain there.
-- Use one branch for the roadmap; slices may be separate commits when the user asks for commits.
-- Never commit, push, merge, or open a PR unless the user explicitly requests it.
-- Preserve unrelated worktree changes and never rewrite or discard work you did not create.
+## Data
 
-## Tooling baseline
+- **Database**: PostgreSQL with PostGIS, pgvector and `btree_gist`, through async SQLAlchemy and `asyncpg`. The
+  connection is `DATABASE_URL` in `.env`, **which today points to the shared Supabase database, also in
+  development**. There is no disposable PostgreSQL with those extensions yet: when a change needs one to be tested, say
+  so in the report.
+- **Schema owner**: this repository creates every migration, including those for the website's tables. Jaime applies
+  them, before deploying the code that needs them.
+- **Write migrations by hand, never with `--autogenerate`.** The models cover only the bot's tables, so autogenerate and
+  `alembic check` propose dropping the website's. Follow the name and the style of the latest file in
+  `alembic/versions/`, and review both `upgrade()` and `downgrade()`. For a new enum value, follow
+  `af4dcd1f9a17_add_values_to_orderstatus_enum.py`.
+- **SSL certificate**: Alembic needs `certs/prod-ca-2021.crt`, which is not in git. If it is missing, download it from
+  Supabase (Project Settings → Database → SSL Configuration). Do not set `DATABASE_SSL_REQUIRED=false` to get around it:
+  that turns off the check.
 
-- Use `uv` for dependency management and command execution.
-- Add runtime dependencies with `uv add <package>` and development/test dependencies with `uv add --dev <package>`.
-- Run project commands with `uv run <command>` unless a repository-native wrapper already exists.
-- Keep dependency and pytest configuration in `pyproject.toml`; do not add `requirements*.txt` or `pytest.ini` unless the repository deliberately changes standards.
-- In a restricted environment, prefix uv commands with `$env:UV_CACHE_DIR = '.uv-cache'; $env:UV_PYTHON_INSTALL_DIR = '.uv-python';`.
+## Contracts
 
-## Repository structure
+- **API contract**: prefix `/api/v1`, from the `API_V1_STR` setting; there is no version folder. Each channel has
+  `/whatsapp/webhook`, `/facebook/webhook` or `/telegram/webhook`. Meta and Telegram are the only callers, and nobody
+  consumes the OpenAPI document.
+- **Errors**: a webhook answers 200 even when processing fails, so the platform does not send the message again. The
+  `GET` that verifies a webhook answers 403 when the token is wrong. No secret and no raw provider or database error goes
+  in a response or a log.
 
-The repository uses the root as its import root. Do not introduce a `src/` package layout.
+## Domain rules an agent cannot deduce
 
-- `app/api/`: FastAPI endpoints, dependencies, routing, transport validation, and exception mapping. API versioning is currently provided by the `/api/v1` route prefix, not an `app/api/v1/` directory.
-- `app/domain/models/`: business entities and value objects.
-- `app/domain/ports/`: repository and service interfaces.
-- `app/use_cases/`: application orchestration.
-- `app/infrastructure/`: SQLAlchemy persistence and external service adapters.
-- `app/core/`: shared configuration and technical setup.
-- `features/`: current Gherkin specifications.
-- `tests/bdd/step_defs/`: preferred pytest-bdd step definitions.
-- `tests/step_defs/` and `tests/features/`: legacy BDD locations; do not add new scenarios there, but keep them passing until migrated.
-- `alembic/versions/`: database migrations.
+- Prices, order state and payment decisions are deterministic. A language model may explain or classify, never decide
+  them.
+- The system prompt in use is the row in the `prompts` table, not the default text in the code.
 
-Use imports rooted at `app`, for example `from app.domain...`; never import through `src`.
+## Delivery
 
-## Architecture rules
+- **Base branch**: `main`. **Remote host**: GitHub, `jaimeCervantes/hazlo-sano-bot`. The repository is public.
+- **Deployment target**: container on Google Cloud Run. Jaime deploys.
+- **Branches**: `feat/<feature>`, `fix/<bug>` or `chore/<task>`, created before the first change. One branch per roadmap.
+  Stay on the current branch if it is already about the task, and keep changes you did not make.
+- **Commits**: never commit, push, merge or open a pull request unless the user asks. Conventional Commits, with no
+  `Co-Authored-By` or any other AI attribution, also in pull requests.
+- **Working docs**: roadmap in `docs/features/<feature>.md` and log in `docs/features/<feature>-bitacora.md`, in Spanish.
+  The log closes with `Recap` and `Próximos pasos (opciones)`.
 
-- Dependencies point inward: API and infrastructure may depend on use cases/domain, never the reverse.
-- New domain code must not depend on FastAPI, SQLAlchemy, transport-specific Pydantic schemas, settings, or concrete clients.
-- Use cases depend on domain models and ports, not concrete infrastructure or FastAPI.
-- Keep transport schemas and HTTP concerns in `app/api/` and SQLAlchemy models/repositories in `app/infrastructure/db/`.
-- Some legacy modules do not yet satisfy these boundaries. Do not expand those violations; when touching them, improve the boundary within the approved slice and protect the change with tests.
-- Prefer focused modules with one dominant responsibility. Split orchestration, mapping, persistence, and external-client concerns before a file becomes a mixed implementation unit.
+- **Unattended runs**: allowed: plan label `planear`, approval label `aprobado`, approvers `jaimeCervantes`, runs act as `jaimeCervantes`, branch prefix `claude/`
 
-## Runtime rules
-
-- Database and HTTP I/O in request, use-case, adapter, and scheduled-job paths must be async and non-blocking.
-- Use the existing async SQLAlchemy/PostgreSQL stack; use `aiosqlite` only for isolated tests that need it.
-- Keep heavy CPU work off the event loop.
-- Catch specific exceptions at `app/api/` and map them to structured HTTP errors. Do not leak secrets or raw provider/database errors.
-- Business-critical values such as prices, order state, and payment decisions must remain deterministic; an LLM may explain or classify but must not own those decisions.
-
-## Coding and testing rules
-
-- Add strict type hints to every public function and method.
-- Use `snake_case` for functions and variables and `PascalCase` for classes.
-- Add docstrings only where business logic is non-obvious.
-- Follow existing conventions before introducing new abstractions or dependencies.
-- Add or update tests for every behavior change; write the relevant failing test before implementation.
-- Keep tests isolated and avoid shared mutable state.
-- Prefer unit tests for domain/use-case logic, pytest-bdd for business behavior, and async integration tests with `httpx.AsyncClient` only where real wiring matters.
-- Search for existing ports, fixtures, builders, and adapters before creating near-duplicates.
-
-## Database migrations
-
-- If SQLAlchemy models change, create an Alembic migration and inspect both `upgrade()` and `downgrade()`.
-- Generate migrations locally with `uv run alembic revision --autogenerate -m "<description>"`. For a
-  migration that only alters a Postgres enum (`ALTER TYPE ... ADD VALUE`), write it by hand following
-  the pattern of a prior enum migration (e.g. `af4dcd1f9a17_add_values_to_orderstatus_enum.py`) —
-  autogenerate does not detect enum-value changes.
-- Apply pending migrations with `uv run alembic upgrade head`. **This targets whatever `DATABASE_URL`
-  is set in `.env`** — today that is the shared Supabase instance
-  (`aws-1-us-east-1.pooler.supabase.com`), not a local database. There is no separate "apply to prod"
-  command: running this here **is** the shared-database action, so it needs the explicit approval
-  called out above before it runs, not just before deciding to write the migration.
-- **Prerequisite, not checked into git:** `alembic/env.py` pins the connection to
-  `certs/prod-ca-2021.crt` whenever `DATABASE_SSL_REQUIRED=true` (the default). `certs/` is
-  gitignored, so a fresh checkout is missing the file and `alembic upgrade`/`current` fail with
-  `FileNotFoundError` before ever reaching the database. Download the CA certificate from the
-  Supabase dashboard (Project Settings → Database → SSL Configuration → "Download certificate")
-  and save it at `certs/prod-ca-2021.crt` in the repo root. Do not work around this by setting
-  `DATABASE_SSL_REQUIRED=false` — that drops the certificate pin instead of fixing the missing file.
-- Check what is already applied with `uv run alembic current` (reads the shared DB's version row) and
-  `uv run alembic history` (reads only local files, no DB connection).
-- Do not apply, downgrade, or stamp a shared database without explicit approval.
-- Verify the target database supports required PostgreSQL extensions such as PostGIS and pgvector before applying extension-dependent migrations.
-
-## Default validation
-
-Run the smallest focused command during development, then the complete applicable gates before reporting completion:
-
-- `uv run pytest`
-- `uv run ruff check app tests alembic scripts`
-- `uv run ruff format --check app tests alembic scripts`
-- `uv run alembic check` when models or migrations change and a configured database is available.
-- `uv run uvicorn app.main:app --reload` for an explicit local smoke test.
-
-If a command cannot run, state exactly what was skipped, why, and what remains unverified. Never imply a validation passed when it was not executed.
-
-## Change checklist
-
-1. Approved behavior and acceptance criteria are satisfied.
-2. Architecture boundaries are preserved or improved.
-3. Configuration and migrations are validated explicitly when touched.
-4. Tests cover the changed behavior and applicable quality gates pass.
-5. Backward compatibility and operational risk are assessed.
