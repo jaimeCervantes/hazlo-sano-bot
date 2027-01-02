@@ -131,5 +131,9 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.execute("DROP FUNCTION IF EXISTS recommend_posts(vector, text, text, double precision, integer, integer, double precision, double precision, double precision, double precision, integer, text[]);")
-    op.execute("DROP FUNCTION IF EXISTS search_posts_semantic(vector, text, text, double precision, integer, double precision, double precision, integer, text[]);")
+    op.execute(
+        "DROP FUNCTION IF EXISTS recommend_posts(vector, text, text, double precision, integer, integer, double precision, double precision, double precision, double precision, integer, text[]);"
+    )
+    op.execute(
+        "DROP FUNCTION IF EXISTS search_posts_semantic(vector, text, text, double precision, integer, double precision, double precision, integer, text[]);"
+    )

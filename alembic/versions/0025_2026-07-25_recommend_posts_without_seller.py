@@ -88,15 +88,19 @@ AS $$
 $$;
 """
 
-SEARCH_WITH_REQUIRED_SELLER = SEARCH_WITH_OPTIONAL_SELLER.replace(
-    "           COALESCE(s.has_membership, false),\n           COALESCE(s.has_paid_ads, false)",
-    "           s.has_membership,\n           s.has_paid_ads",
-).replace(
-    "    LEFT   JOIN sellers s ON s.id = p.seller_id",
-    "    JOIN   sellers s ON s.id = p.seller_id",
-).replace(
-    "                  WHERE  b.seller_id = p.seller_id",
-    "                  WHERE  b.seller_id = s.id",
+SEARCH_WITH_REQUIRED_SELLER = (
+    SEARCH_WITH_OPTIONAL_SELLER.replace(
+        "           COALESCE(s.has_membership, false),\n           COALESCE(s.has_paid_ads, false)",
+        "           s.has_membership,\n           s.has_paid_ads",
+    )
+    .replace(
+        "    LEFT   JOIN sellers s ON s.id = p.seller_id",
+        "    JOIN   sellers s ON s.id = p.seller_id",
+    )
+    .replace(
+        "                  WHERE  b.seller_id = p.seller_id",
+        "                  WHERE  b.seller_id = s.id",
+    )
 )
 
 

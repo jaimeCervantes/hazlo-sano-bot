@@ -350,17 +350,11 @@ def _seed() -> None:
     )
     op.bulk_insert(
         translations,
-        [
-            {"category_key": key, "locale": locale, "label": label}
-            for key, locale, label in TRANSLATIONS
-        ],
+        [{"category_key": key, "locale": locale, "label": label} for key, locale, label in TRANSLATIONS],
     )
     op.bulk_insert(
         aliases,
-        [
-            {"alias": alias, "category_key": key, "note": note}
-            for alias, key, note in ALIASES
-        ],
+        [{"alias": alias, "category_key": key, "note": note} for alias, key, note in ALIASES],
     )
 
 
@@ -409,9 +403,7 @@ def upgrade() -> None:
             name="ck_categories_not_self_parent",
         ),
     )
-    op.create_index(
-        "ix_categories_parent", "categories", ["parent_key"], unique=False
-    )
+    op.create_index("ix_categories_parent", "categories", ["parent_key"], unique=False)
     op.create_index(
         "ix_categories_active",
         "categories",
@@ -449,9 +441,7 @@ def upgrade() -> None:
             server_default=sa.text("now()"),
             nullable=False,
         ),
-        sa.PrimaryKeyConstraint(
-            "category_key", "locale", name="category_translations_pkey"
-        ),
+        sa.PrimaryKeyConstraint("category_key", "locale", name="category_translations_pkey"),
         sa.ForeignKeyConstraint(
             ["category_key"],
             ["categories.key"],
@@ -498,12 +488,8 @@ def upgrade() -> None:
         ),
     )
     # La resolución alias -> clave tiene que ser determinista.
-    op.create_index(
-        "ux_category_aliases_normalized", "category_aliases", ["alias_normalized"], unique=True
-    )
-    op.create_index(
-        "ix_category_aliases_category", "category_aliases", ["category_key"], unique=False
-    )
+    op.create_index("ux_category_aliases_normalized", "category_aliases", ["alias_normalized"], unique=True)
+    op.create_index("ix_category_aliases_category", "category_aliases", ["category_key"], unique=False)
 
     _seed()
 
@@ -519,9 +505,7 @@ def upgrade() -> None:
 
     # Respalda el FK compuesto: `key` ya es PK, así que la pareja es única trivialmente, pero
     # PostgreSQL exige un índice único explícito sobre las columnas referenciadas.
-    op.create_unique_constraint(
-        "ux_categories_key_parent", "categories", ["key", "parent_key"]
-    )
+    op.create_unique_constraint("ux_categories_key_parent", "categories", ["key", "parent_key"])
 
     op.create_foreign_key(
         "fk_posts_category",
@@ -550,9 +534,7 @@ def upgrade() -> None:
         "sub_category IS NULL OR category IS NOT NULL",
     )
     # Lo necesita el CASCADE al renombrar una clave.
-    op.create_index(
-        "ix_posts_sub_category_category", "posts", ["sub_category", "category"], unique=False
-    )
+    op.create_index("ix_posts_sub_category_category", "posts", ["sub_category", "category"], unique=False)
 
 
 def downgrade() -> None:
@@ -560,9 +542,7 @@ def downgrade() -> None:
     op.drop_constraint("ck_posts_sub_requires_category", "posts", type_="check")
     op.drop_constraint("fk_posts_sub_category_under_category", "posts", type_="foreignkey")
     op.drop_constraint("fk_posts_category", "posts", type_="foreignkey")
-    op.drop_constraint(
-        "ux_categories_key_parent", "categories", type_="unique"
-    )
+    op.drop_constraint("ux_categories_key_parent", "categories", type_="unique")
 
     op.execute("DROP FUNCTION IF EXISTS category_keys_matching(text);")
     op.execute("DROP FUNCTION IF EXISTS category_subtree_keys(text);")

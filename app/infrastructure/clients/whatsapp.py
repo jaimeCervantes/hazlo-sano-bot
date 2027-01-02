@@ -118,9 +118,7 @@ class WhatsAppClient(WhatsAppService):
         # Última red: la recomendación vale más que su foto. Si la imagen no se pudo enviar, el
         # producto igual llega como texto en vez de perderse en silencio.
         logger.warning("Falling back to text for product %s", product.name)
-        return await self.send_message(
-            to, f"{product.name}\nPrecio: ${product.price:.2f}\n{product.product_url or ''}"
-        )
+        return await self.send_message(to, f"{product.name}\nPrecio: ${product.price:.2f}\n{product.product_url or ''}")
 
     async def send_options_message(self, to: str, text: str, options: list[dict[str, str]]) -> bool:
         """Fallback for WhatsApp: sends as plain text list for now."""

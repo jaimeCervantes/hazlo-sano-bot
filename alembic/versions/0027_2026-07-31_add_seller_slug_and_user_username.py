@@ -45,9 +45,7 @@ def upgrade() -> None:
     op.add_column("sellers", sa.Column("slug", sa.Text(), nullable=True))
 
     # One statement per execute: asyncpg rejects multiple commands in a prepared statement.
-    op.execute(
-        "UPDATE sellers SET slug = 'hazlo-sano' WHERE name = 'Hazlo Sano' AND slug IS NULL"
-    )
+    op.execute("UPDATE sellers SET slug = 'hazlo-sano' WHERE name = 'Hazlo Sano' AND slug IS NULL")
 
     # NULLs don't collide in Postgres, so sellers created by the bot without an address
     # coexist with the unique index.

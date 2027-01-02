@@ -23,36 +23,24 @@ def upgrade() -> None:
     op.drop_constraint("messages_user_id_fkey", "messages", type_="foreignkey")
     op.drop_constraint("orders_user_id_fkey", "orders", type_="foreignkey")
     op.drop_constraint("ai_training_logs_user_id_fkey", "ai_training_logs", type_="foreignkey")
-    op.drop_constraint(
-        "product_recommendations_user_id_fkey", "product_recommendations", type_="foreignkey"
-    )
+    op.drop_constraint("product_recommendations_user_id_fkey", "product_recommendations", type_="foreignkey")
 
     op.execute("ALTER TABLE users ALTER COLUMN id TYPE text USING id::text")
     op.execute("ALTER TABLE messages ALTER COLUMN user_id TYPE text USING user_id::text")
     op.execute("ALTER TABLE orders ALTER COLUMN user_id TYPE text USING user_id::text")
     op.execute("ALTER TABLE ai_training_logs ALTER COLUMN user_id TYPE text USING user_id::text")
-    op.execute(
-        "ALTER TABLE product_recommendations ALTER COLUMN user_id TYPE text USING user_id::text"
-    )
+    op.execute("ALTER TABLE product_recommendations ALTER COLUMN user_id TYPE text USING user_id::text")
 
     op.execute("ALTER TABLE users ALTER COLUMN id SET DEFAULT gen_random_uuid()::text")
 
     op.add_column("users", sa.Column("email", sa.Text(), nullable=True))
-    op.add_column(
-        "users", sa.Column("email_verified", sa.DateTime(timezone=True), nullable=True)
-    )
+    op.add_column("users", sa.Column("email_verified", sa.DateTime(timezone=True), nullable=True))
     op.add_column("users", sa.Column("image", sa.Text(), nullable=True))
     op.create_unique_constraint("users_email_unique", "users", ["email"])
 
-    op.create_foreign_key(
-        "messages_user_id_fkey", "messages", "users", ["user_id"], ["id"]
-    )
-    op.create_foreign_key(
-        "orders_user_id_fkey", "orders", "users", ["user_id"], ["id"]
-    )
-    op.create_foreign_key(
-        "ai_training_logs_user_id_fkey", "ai_training_logs", "users", ["user_id"], ["id"]
-    )
+    op.create_foreign_key("messages_user_id_fkey", "messages", "users", ["user_id"], ["id"])
+    op.create_foreign_key("orders_user_id_fkey", "orders", "users", ["user_id"], ["id"])
+    op.create_foreign_key("ai_training_logs_user_id_fkey", "ai_training_logs", "users", ["user_id"], ["id"])
     op.create_foreign_key(
         "product_recommendations_user_id_fkey",
         "product_recommendations",
@@ -106,29 +94,19 @@ def downgrade() -> None:
     op.drop_constraint("messages_user_id_fkey", "messages", type_="foreignkey")
     op.drop_constraint("orders_user_id_fkey", "orders", type_="foreignkey")
     op.drop_constraint("ai_training_logs_user_id_fkey", "ai_training_logs", type_="foreignkey")
-    op.drop_constraint(
-        "product_recommendations_user_id_fkey", "product_recommendations", type_="foreignkey"
-    )
+    op.drop_constraint("product_recommendations_user_id_fkey", "product_recommendations", type_="foreignkey")
 
     op.execute("ALTER TABLE users ALTER COLUMN id TYPE uuid USING id::uuid")
     op.execute("ALTER TABLE messages ALTER COLUMN user_id TYPE uuid USING user_id::uuid")
     op.execute("ALTER TABLE orders ALTER COLUMN user_id TYPE uuid USING user_id::uuid")
     op.execute("ALTER TABLE ai_training_logs ALTER COLUMN user_id TYPE uuid USING user_id::uuid")
-    op.execute(
-        "ALTER TABLE product_recommendations ALTER COLUMN user_id TYPE uuid USING user_id::uuid"
-    )
+    op.execute("ALTER TABLE product_recommendations ALTER COLUMN user_id TYPE uuid USING user_id::uuid")
 
     op.execute("ALTER TABLE users ALTER COLUMN id SET DEFAULT gen_random_uuid()")
 
-    op.create_foreign_key(
-        "messages_user_id_fkey", "messages", "users", ["user_id"], ["id"]
-    )
-    op.create_foreign_key(
-        "orders_user_id_fkey", "orders", "users", ["user_id"], ["id"]
-    )
-    op.create_foreign_key(
-        "ai_training_logs_user_id_fkey", "ai_training_logs", "users", ["user_id"], ["id"]
-    )
+    op.create_foreign_key("messages_user_id_fkey", "messages", "users", ["user_id"], ["id"])
+    op.create_foreign_key("orders_user_id_fkey", "orders", "users", ["user_id"], ["id"])
+    op.create_foreign_key("ai_training_logs_user_id_fkey", "ai_training_logs", "users", ["user_id"], ["id"])
     op.create_foreign_key(
         "product_recommendations_user_id_fkey",
         "product_recommendations",

@@ -110,9 +110,7 @@ def upgrade() -> None:
         # opcional la mitad que sostiene al barrio.
         sa.Column("body_impact", sa.Text(), nullable=False),
         sa.Column("local_impact", sa.Text(), nullable=False),
-        sa.UniqueConstraint(
-            "theme_id", "locale", name="uq_pillar_theme_translations_locale"
-        ),
+        sa.UniqueConstraint("theme_id", "locale", name="uq_pillar_theme_translations_locale"),
     )
 
     op.add_column(

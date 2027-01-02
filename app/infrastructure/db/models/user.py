@@ -12,9 +12,7 @@ from .base import Base
 class User(Base):
     __tablename__ = "users"
 
-    id: Mapped[str] = mapped_column(
-        String, primary_key=True, server_default=text("gen_random_uuid()")
-    )
+    id: Mapped[str] = mapped_column(String, primary_key=True, server_default=text("gen_random_uuid()"))
     external_id: Mapped[str] = mapped_column(String, unique=True, index=True)  # phone, IG user ID, etc.
     name: Mapped[str | None] = mapped_column(String, nullable=True)
     email: Mapped[str | None] = mapped_column(Text, unique=True, nullable=True)

@@ -22,6 +22,7 @@ class PostgresProductRepository(repositories.ProductRepository):
         seller_domain = None
         if p.seller:
             from app.domain.models.seller import Seller
+
             seller_domain = Seller(
                 id=p.seller.id,
                 name=p.seller.name,
@@ -54,14 +55,18 @@ class PostgresProductRepository(repositories.ProductRepository):
 
     async def get_all(self) -> list[domain_models.Product]:
         result = await self.session.execute(
-            select(db_models.Product).options(joinedload(db_models.Product.seller)).where(db_models.Product.is_available)
+            select(db_models.Product)
+            .options(joinedload(db_models.Product.seller))
+            .where(db_models.Product.is_available)
         )
         db_products = result.scalars().all()
         return [self._to_domain(p) for p in db_products]
 
     async def get_by_id(self, product_id: uuid.UUID) -> domain_models.Product | None:
         result = await self.session.execute(
-            select(db_models.Product).options(joinedload(db_models.Product.seller)).where(db_models.Product.id == product_id)
+            select(db_models.Product)
+            .options(joinedload(db_models.Product.seller))
+            .where(db_models.Product.id == product_id)
         )
         db_product = result.scalar_one_or_none()
         if db_product:

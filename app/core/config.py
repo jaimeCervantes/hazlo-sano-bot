@@ -44,7 +44,9 @@ class Settings(BaseSettings):
     WHATSAPP_SYSTEM_INSTRUCTIONS_NAME: str = "whatsapp"
     TELEGRAM_SYSTEM_INSTRUCTIONS_NAME: str = "telegram"
     PRODUCT_URL_MESSAGE: str = "Hola, vi tu producto en Hazlo Sano, ¿me puedes dar informes?"
-    DEFAULT_PRODUCT_IMAGE_URL: str = "https://hazlosano-telegram-catalogo-962754935342.northamerica-south1.run.app/logo.webp"
+    DEFAULT_PRODUCT_IMAGE_URL: str = (
+        "https://hazlosano-telegram-catalogo-962754935342.northamerica-south1.run.app/logo.webp"
+    )
 
     # --- Publicación multi-red (comando `publish`) ---
     # Todo vacío por defecto: una red sin credenciales se salta con un aviso en vez de
@@ -93,7 +95,6 @@ class Settings(BaseSettings):
     publica solo, pero exige que TikTok haya auditado la app."""
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
-
 
 
 @lru_cache

@@ -116,10 +116,7 @@ AS $$
 $$;
 """
 
-DROP = (
-    "DROP FUNCTION IF EXISTS recommend_practices("
-    "vector, text, text, text, double precision, integer, text[]);"
-)
+DROP = "DROP FUNCTION IF EXISTS recommend_practices(vector, text, text, text, double precision, integer, text[]);"
 
 
 def upgrade() -> None:
